@@ -39,7 +39,7 @@ import {
   setWishlistModal,
   setOrderSuccessModal
 } from './components/modals.js';
-import { toggleCustomDropdown, closeAllCustomDropdowns } from './components/customSelect.js';
+import { toggleCustomDropdown, closeAllCustomDropdowns, openDropdowns } from './components/customSelect.js';
 
 const root = document.getElementById('root');
 
@@ -234,16 +234,40 @@ function attachEventHandlers() {
   const catalogSearch = document.getElementById('catalog-search');
   if (catalogSearch) {
     catalogSearch.addEventListener('input', (e) => {
+      const selectionStart = e.target.selectionStart;
+      const selectionEnd = e.target.selectionEnd;
       setMenuFilter({ searchQuery: e.target.value });
       renderApp();
-      // Refocus and place cursor at end
       const input = document.getElementById('catalog-search');
       if (input) {
         input.focus();
-        input.setSelectionRange(input.value.length, input.value.length);
+        input.setSelectionRange(selectionStart, selectionEnd);
       }
     });
   }
+
+  const catalogSort = document.getElementById('catalog-sort');
+  if (catalogSort) {
+    catalogSort.addEventListener('change', (e) => {
+      setMenuFilter({ sortBy: e.target.value });
+      renderApp();
+    });
+  }
+
+  const catalogFilterPanel = document.getElementById('catalog-filter-panel');
+  if (catalogFilterPanel) {
+    catalogFilterPanel.addEventListener('toggle', () => {
+      setMenuFilter({ filtersOpen: catalogFilterPanel.open });
+    });
+  }
+
+  document.querySelectorAll('[data-page]').forEach(button => {
+    button.addEventListener('click', () => {
+      setMenuFilter({ page: Number(button.getAttribute('data-page')) });
+      renderApp();
+      document.getElementById('catalog-results')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
 
   // Catalog category pills
   document.querySelectorAll('[data-cat]').forEach(btn => {
@@ -573,8 +597,9 @@ function attachEventHandlers() {
 // Global click outside listener to close custom selects
 window.addEventListener('click', (e) => {
   if (!e.target.closest('.custom-select-container')) {
+    const hadOpenDropdown = openDropdowns.size > 0;
     closeAllCustomDropdowns();
-    renderApp();
+    if (hadOpenDropdown) renderApp();
   }
 });
 

@@ -2,36 +2,12 @@ export const state = {
   activePage: 'home', // 'home' | 'menu' | 'cart' | 'checkout' | 'account' | 'build-box' | 'gallery'
   currency: 'BDT', // 'BDT' (৳), 'USD' ($), 'EUR' (€)
   cart: [
-    {
-      id: 'cart-1',
-      productId: 'classic-milanese',
-      name: 'Single-Origin Espresso Tiramisu',
-      edition: 'Signature Edition',
-      subtitle: 'Bespoke Tin for 2 • 500g',
-      priceEur: 42.00,
-      priceUsd: 28.00,
-      priceBdt: 1650,
-      quantity: 1,
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBH7nNLeZzl4a7WhZFxmddgD0HImoENe_9NyNyT3K662J06v_RQBPdY1JIp4lkuxggCrKv1aKiJbDRHHlt-X1PRlPbHYHaa4Jf_reQvqlAQxwiTrFQzjCFi8T9un8JVpGPpSj639BYtFlfVh4p-xuLjRTNRKhujxQ-v0NoageTrQeGRBEt_h78Zr8GZ77vRcwvB8nvkUVMLjaOKTjy9dbvq98A2l8usHgB1g9gOSQUoJFvA3_hl_5WOfA'
-    },
-    {
-      id: 'cart-2',
-      productId: 'milanese-quartet',
-      name: 'The Milanese Quartet Box',
-      edition: 'Tasting Collection',
-      subtitle: '4 Assorted Mini Tins • 800g',
-      priceEur: 54.00,
-      priceUsd: 42.00,
-      priceBdt: 1370,
-      quantity: 1,
-      image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBJ7WdztIeHaC9RePnkPQi9E59oz7eXL-Xp90Y1cLrtgi4Ms48U7pI7Y2haSacEHaQZ7skBwbpcIMj102UYcMQXbipXwGglTe0Oe6q31QdKGRu7Gruf_vw2XI6X71quMrS17OFoGAwZtYyOjTH4Rlql6MfWoLhQmzX_V5xzF9btWryP9-dZdzwA0X1iLQIPg7SbkTCjVzEjvoKEoCfkcCELW4Ok2p4cPUjoLRSductNdZBcFlagSNarGw'
-    }
   ],
-  wishlist: ['classic-milanese'],
+  wishlist: [],
   coupon: {
-    code: 'WELCOME10',
-    percent: 10,
-    applied: true
+    code: '',
+    percent: 0,
+    applied: false
   },
   giftNote: 'With sweetest thoughts for your celebration, savor every artisanal layer.',
   ribbonColor: '#241913',

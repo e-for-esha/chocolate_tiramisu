@@ -10,6 +10,24 @@ export function renderCartView() {
   const totals = getCartTotals();
   const isBdt = state.currency === 'BDT';
 
+  if (state.cart.length === 0) {
+    return `
+      <div class="min-h-[calc(100vh-5rem)] flex items-center justify-center px-4 py-12 md:px-8">
+        <div class="w-full max-w-xl flex flex-col items-center text-center gap-5">
+          <span class="material-symbols-outlined text-5xl text-[#785748]">shopping_bag</span>
+          <div class="flex flex-col gap-2">
+            <span class="font-label-uppercase text-[11px] tracking-widest uppercase text-[#785748] font-semibold">Atelier Reservation</span>
+            <h1 class="font-display-hero text-[30px] md:text-[40px] text-[#1b1c1a] leading-tight">Your Atelier Tray is empty</h1>
+            <p class="font-body-md text-[15px] leading-relaxed text-[#4e4540]">Explore our seasonal batches and find something handcrafted for your next occasion.</p>
+          </div>
+          <button data-nav="menu" class="px-8 py-3.5 bg-[#000000] text-white rounded font-label-interactive text-xs uppercase tracking-wider hover:bg-[#785748] transition-colors" type="button">
+            Explore the menu
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
   const subtotalStr = isBdt ? `৳${totals.subtotalBdt.toLocaleString()}` : `$${totals.subtotalUsd.toFixed(2)}`;
   const shippingStr = totals.isFreeDelivery ? 'Free' : (isBdt ? `৳${totals.shippingBdt}` : `$${totals.shippingUsd.toFixed(2)}`);
   const discountStr = totals.discountBdt > 0 ? (isBdt ? `-৳${totals.discountBdt.toLocaleString()}` : `-$${totals.discountUsd.toFixed(2)}`) : '৳0';
