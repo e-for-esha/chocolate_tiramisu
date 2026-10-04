@@ -1,0 +1,588 @@
+import './index.css';
+import confetti from 'canvas-confetti';
+import { 
+  state, 
+  subscribe, 
+  navigateTo, 
+  addToCart, 
+  updateCartQuantity, 
+  removeCartItem, 
+  applyCoupon, 
+  removeCoupon, 
+  toggleWishlist,
+  showToast
+} from './state.js';
+import { PRODUCTS } from './data/products.js';
+import { renderHeader } from './components/header.js';
+import { renderFooter } from './components/footer.js';
+import { renderHomeView } from './views/homeView.js';
+import { 
+  renderMenuView, 
+  menuFilterState, 
+  setMenuFilter, 
+  resetMenuFilters 
+} from './views/menuView.js';
+import { renderCartView, toggleGiftAccordion } from './views/cartView.js';
+import { renderCheckoutView, checkoutFormData, setCheckoutField } from './views/checkoutView.js';
+import { renderAccountView, accountMode, setAccountMode, setSelectedCity } from './views/accountView.js';
+import { 
+  renderBuildBoxView, 
+  boxConfig, 
+  setBoxSize, 
+  setSlotFlavor 
+} from './views/buildBoxView.js';
+import { renderGalleryView } from './views/galleryView.js';
+import { 
+  renderWishlistModal, 
+  renderOrderSuccessModal, 
+  renderToast,
+  setWishlistModal,
+  setOrderSuccessModal
+} from './components/modals.js';
+import { toggleCustomDropdown, closeAllCustomDropdowns } from './components/customSelect.js';
+
+const root = document.getElementById('root');
+
+function renderApp() {
+  let mainContent = '';
+  switch (state.activePage) {
+    case 'home':
+      mainContent = renderHomeView();
+      break;
+    case 'menu':
+      mainContent = renderMenuView();
+      break;
+    case 'cart':
+      mainContent = renderCartView();
+      break;
+    case 'checkout':
+      mainContent = renderCheckoutView();
+      break;
+    case 'account':
+      mainContent = renderAccountView();
+      break;
+    case 'build-box':
+      mainContent = renderBuildBoxView();
+      break;
+    case 'gallery':
+      mainContent = renderGalleryView();
+      break;
+    default:
+      mainContent = renderHomeView();
+  }
+
+  root.innerHTML = `
+    <div class="min-h-screen flex flex-col justify-between bg-[#fcf9f6] text-[#1b1c1a]">
+      ${renderHeader()}
+      <main class="w-full pt-20 flex-grow">
+        ${mainContent}
+      </main>
+      ${renderFooter()}
+      ${renderWishlistModal()}
+      ${renderOrderSuccessModal()}
+      ${renderToast()}
+    </div>
+  `;
+
+  attachEventHandlers();
+}
+
+function attachEventHandlers() {
+  // Navigation elements
+  document.querySelectorAll('[data-nav]').forEach(el => {
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      const target = el.getAttribute('data-nav');
+      if (target === 'wishlist') {
+        setWishlistModal(true);
+        renderApp();
+      } else {
+        navigateTo(target);
+      }
+    });
+  });
+
+  // Currency switcher
+  const currBdtBtn = document.getElementById('toggle-curr-bdt');
+  const currUsdBtn = document.getElementById('toggle-curr-usd');
+  if (currBdtBtn) {
+    currBdtBtn.addEventListener('click', () => {
+      state.currency = 'BDT';
+      renderApp();
+    });
+  }
+  if (currUsdBtn) {
+    currUsdBtn.addEventListener('click', () => {
+      state.currency = 'USD';
+      renderApp();
+    });
+  }
+
+  // Wishlist modal close
+  const closeWishlist = document.getElementById('close-wishlist-btn');
+  if (closeWishlist) {
+    closeWishlist.addEventListener('click', () => {
+      setWishlistModal(false);
+      renderApp();
+    });
+  }
+  const wishlistBrowseMenu = document.getElementById('wishlist-browse-menu');
+  if (wishlistBrowseMenu) {
+    wishlistBrowseMenu.addEventListener('click', () => {
+      setWishlistModal(false);
+      navigateTo('menu');
+    });
+  }
+
+  // Wishlist toggle buttons
+  document.querySelectorAll('[data-wishlist-id]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-wishlist-id');
+      toggleWishlist(id);
+    });
+  });
+
+  // Add to cart buttons
+  document.querySelectorAll('[data-add-id]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const id = btn.getAttribute('data-add-id');
+      const product = PRODUCTS.find(p => p.id === id);
+      if (product) {
+        addToCart(product, 1);
+        confetti({
+          particleCount: 25,
+          spread: 45,
+          origin: { y: 0.8 },
+          colors: ['#785748', '#241913', '#f3bd7b']
+        });
+      }
+    });
+  });
+
+  // Cart quantity changes
+  document.querySelectorAll('[data-qty-delta]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const delta = parseInt(btn.getAttribute('data-qty-delta'));
+      const id = btn.getAttribute('data-cart-id');
+      updateCartQuantity(id, delta);
+    });
+  });
+
+  // Remove from cart
+  document.querySelectorAll('[data-remove-cart-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-remove-cart-id');
+      removeCartItem(id);
+    });
+  });
+
+  // Gift note accordion
+  const toggleAccordionBtn = document.getElementById('toggle-calligraphy-accordion');
+  if (toggleAccordionBtn) {
+    toggleAccordionBtn.addEventListener('click', () => {
+      toggleGiftAccordion();
+      renderApp();
+    });
+  }
+
+  // Gift note textarea live update
+  const giftTextarea = document.getElementById('gift-note-textarea');
+  if (giftTextarea) {
+    giftTextarea.addEventListener('input', (e) => {
+      state.giftNote = e.target.value;
+      const preview = document.getElementById('live-gift-note-text');
+      if (preview) {
+        preview.textContent = `"${e.target.value || 'Your personal calligraphy message will appear here...'}"`;
+      }
+    });
+  }
+
+  // Gift note save
+  const saveGiftBtn = document.getElementById('save-gift-note-btn');
+  if (saveGiftBtn) {
+    saveGiftBtn.addEventListener('click', () => {
+      showToast('Handwritten Calligraphy Note saved for packaging');
+    });
+  }
+
+  // Ribbon selector in Cart
+  document.querySelectorAll('[data-ribbon]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.ribbonColor = btn.getAttribute('data-ribbon');
+      renderApp();
+    });
+  });
+
+  // Coupon handling in Cart
+  const applyCouponBtn = document.getElementById('apply-coupon-btn');
+  if (applyCouponBtn) {
+    applyCouponBtn.addEventListener('click', () => {
+      const input = document.getElementById('coupon-input');
+      if (input) applyCoupon(input.value);
+    });
+  }
+  const removeCouponBtn = document.getElementById('remove-coupon-btn');
+  if (removeCouponBtn) {
+    removeCouponBtn.addEventListener('click', () => {
+      removeCoupon();
+    });
+  }
+
+  // Catalog search input
+  const catalogSearch = document.getElementById('catalog-search');
+  if (catalogSearch) {
+    catalogSearch.addEventListener('input', (e) => {
+      setMenuFilter({ searchQuery: e.target.value });
+      renderApp();
+      // Refocus and place cursor at end
+      const input = document.getElementById('catalog-search');
+      if (input) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+      }
+    });
+  }
+
+  // Catalog category pills
+  document.querySelectorAll('[data-cat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const cat = btn.getAttribute('data-cat');
+      setMenuFilter({ category: cat });
+      renderApp();
+    });
+  });
+
+  // Catalog flavor pills
+  document.querySelectorAll('[data-flavor]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const flavor = btn.getAttribute('data-flavor');
+      let flavors = [...menuFilterState.selectedFlavors];
+      const idx = flavors.indexOf(flavor);
+      if (idx > -1) {
+        flavors.splice(idx, 1);
+      } else {
+        flavors.push(flavor);
+      }
+      setMenuFilter({ selectedFlavors: flavors });
+      renderApp();
+    });
+  });
+
+  // Catalog Budget filters
+  document.querySelectorAll('input[name="budget-filter"]').forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      setMenuFilter({ selectedBudget: e.target.value });
+      renderApp();
+    });
+  });
+
+  // Catalog Size filters
+  document.querySelectorAll('input[name="size-filter"]').forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      setMenuFilter({ selectedSize: e.target.value });
+      renderApp();
+    });
+  });
+
+  // Catalog Dietary checkboxes
+  document.querySelectorAll('input[data-dietary]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      const d = cb.getAttribute('data-dietary');
+      let arr = [...menuFilterState.dietary];
+      if (cb.checked) {
+        if (!arr.includes(d)) arr.push(d);
+      } else {
+        arr = arr.filter(x => x !== d);
+      }
+      setMenuFilter({ dietary: arr });
+      renderApp();
+    });
+  });
+
+  // Reset filters
+  const resetFilters = document.getElementById('reset-catalog-filters');
+  if (resetFilters) {
+    resetFilters.addEventListener('click', () => {
+      resetMenuFilters();
+      renderApp();
+    });
+  }
+  const resetFiltersEmpty = document.getElementById('reset-catalog-filters-empty');
+  if (resetFiltersEmpty) {
+    resetFiltersEmpty.addEventListener('click', () => {
+      resetMenuFilters();
+      renderApp();
+    });
+  }
+
+  // Checkout inputs
+  const bindInput = (id, field) => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener('input', (e) => setCheckoutField(field, e.target.value));
+    }
+  };
+  bindInput('checkout-email', 'email');
+  bindInput('checkout-phone', 'phone');
+  bindInput('checkout-name', 'recipientName');
+  bindInput('checkout-zone', 'zone');
+  bindInput('checkout-address', 'address');
+  bindInput('checkout-instructions', 'instructions');
+  bindInput('checkout-date', 'deliveryDate');
+  bindInput('checkout-timewindow', 'timeWindow');
+
+  // Checkout payment method
+  document.querySelectorAll('[data-pay]').forEach(label => {
+    label.addEventListener('click', () => {
+      const method = label.getAttribute('data-pay');
+      checkoutFormData.paymentMethod = method;
+      renderApp();
+    });
+  });
+
+  // Checkout voucher apply
+  const checkoutApplyVoucher = document.getElementById('checkout-apply-voucher');
+  if (checkoutApplyVoucher) {
+    checkoutApplyVoucher.addEventListener('click', () => {
+      const val = document.getElementById('checkout-voucher-input')?.value;
+      applyCoupon(val);
+    });
+  }
+
+  // Place order button
+  const placeOrderBtn = document.getElementById('place-order-btn');
+  if (placeOrderBtn) {
+    placeOrderBtn.addEventListener('click', () => {
+      if (state.cart.length === 0) {
+        showToast('Your Atelier Tray is empty');
+        return;
+      }
+
+      // Trigger celebratory confetti
+      confetti({
+        particleCount: 80,
+        spread: 70,
+        origin: { y: 0.6 },
+        colors: ['#785748', '#241913', '#f3bd7b', '#ffffff']
+      });
+
+      const orderId = 'ESH-' + Math.floor(100000 + Math.random() * 900000);
+      setOrderSuccessModal({
+        orderId,
+        date: checkoutFormData.deliveryDate,
+        timeWindow: checkoutFormData.timeWindow,
+        method: checkoutFormData.paymentMethod
+      });
+
+      // Clear cart
+      state.cart = [];
+      renderApp();
+    });
+  }
+
+  // Order success modal buttons
+  const viewOrderVaultBtn = document.getElementById('view-order-vault-btn');
+  if (viewOrderVaultBtn) {
+    viewOrderVaultBtn.addEventListener('click', () => {
+      setOrderSuccessModal(null);
+      if (!state.user) {
+        state.user = {
+          name: checkoutFormData.recipientName || 'Giancarlo Rossi',
+          email: checkoutFormData.email || 'patron@atelier-esha.com',
+          city: 'Milano'
+        };
+      }
+      navigateTo('account');
+    });
+  }
+  const closeOrderSuccessBtn = document.getElementById('close-order-success-btn');
+  if (closeOrderSuccessBtn) {
+    closeOrderSuccessBtn.addEventListener('click', () => {
+      setOrderSuccessModal(null);
+      navigateTo('home');
+    });
+  }
+
+  // Account auth tabs
+  const tabSignin = document.getElementById('auth-tab-signin');
+  const tabSignup = document.getElementById('auth-tab-signup');
+  if (tabSignin) {
+    tabSignin.addEventListener('click', () => {
+      setAccountMode('signin');
+      renderApp();
+    });
+  }
+  if (tabSignup) {
+    tabSignup.addEventListener('click', () => {
+      setAccountMode('signup');
+      renderApp();
+    });
+  }
+
+  // Google simulated auth
+  const googleBtn = document.getElementById('google-auth-btn');
+  if (googleBtn) {
+    googleBtn.addEventListener('click', () => {
+      state.user = {
+        name: 'Contessa Elena Vance',
+        email: 'elena.vance@milano-atelier.it',
+        city: 'Milano'
+      };
+      showToast('Authenticated via Google as Contessa Elena Vance');
+      renderApp();
+    });
+  }
+
+  // Auth form submit
+  const authForm = document.getElementById('auth-form');
+  if (authForm) {
+    authForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = document.getElementById('auth-email')?.value || 'patron@atelier-esha.com';
+      const name = document.getElementById('auth-fullname')?.value || 'Atelier Connoisseur';
+      const city = document.getElementById('auth-city')?.value || 'Milano';
+      state.user = { name, email, city };
+      showToast(`Welcome to the Atelier, ${name}!`);
+      renderApp();
+    });
+  }
+
+  // Sign out button
+  const logoutBtn = document.getElementById('logout-btn');
+  if (logoutBtn) {
+    logoutBtn.addEventListener('click', () => {
+      state.user = null;
+      showToast('Signed out of Atelier Vault');
+      renderApp();
+    });
+  }
+
+  // Build a Box size toggles
+  document.querySelectorAll('[data-box-size]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const s = parseInt(btn.getAttribute('data-box-size'));
+      setBoxSize(s);
+      renderApp();
+    });
+  });
+
+  // Build a Box flavor slot change
+  document.querySelectorAll('.slot-select').forEach(sel => {
+    sel.addEventListener('change', (e) => {
+      const idx = parseInt(sel.getAttribute('data-slot-index'));
+      setSlotFlavor(idx, e.target.value);
+      renderApp();
+    });
+  });
+
+  // Build a Box ribbon selector
+  document.querySelectorAll('[data-box-ribbon]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      boxConfig.ribbon = btn.getAttribute('data-box-ribbon');
+      renderApp();
+    });
+  });
+
+  // Build a Box wax seal checkbox
+  const waxCheckbox = document.getElementById('box-wax-seal');
+  if (waxCheckbox) {
+    waxCheckbox.addEventListener('change', (e) => {
+      boxConfig.waxSeal = e.target.checked;
+    });
+  }
+
+  // Build a Box card message
+  const cardInput = document.getElementById('box-card-input');
+  if (cardInput) {
+    cardInput.addEventListener('input', (e) => {
+      boxConfig.cardMessage = e.target.value;
+    });
+  }
+
+  // Custom Select Dropdowns Trigger Toggle
+  document.querySelectorAll('[data-custom-select-trigger]').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const selectId = btn.getAttribute('data-custom-select-trigger');
+      toggleCustomDropdown(selectId);
+      renderApp();
+    });
+  });
+
+  // Custom Select Option Picked
+  document.querySelectorAll('[data-custom-select-option]').forEach(opt => {
+    opt.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const selectId = opt.getAttribute('data-custom-select-option');
+      const val = opt.getAttribute('data-option-value');
+
+      if (selectId === 'checkout-zone') {
+        checkoutFormData.zone = val;
+        // Adjust shipping fee based on selected zone
+        if (val.includes('$7.00')) {
+          state.deliveryFeeUsd = 7.00;
+          state.deliveryFeeBdt = 680;
+        } else if (val.includes('$6.00')) {
+          state.deliveryFeeUsd = 6.00;
+          state.deliveryFeeBdt = 580;
+        } else {
+          state.deliveryFeeUsd = 5.00;
+          state.deliveryFeeBdt = 480;
+        }
+      } else if (selectId === 'checkout-timewindow') {
+        checkoutFormData.timeWindow = val;
+      } else if (selectId === 'auth-city') {
+        setSelectedCity(val);
+      } else if (selectId.startsWith('slot-select-')) {
+        const slotIdx = parseInt(selectId.replace('slot-select-', ''), 10);
+        setSlotFlavor(slotIdx, val);
+      }
+
+      closeAllCustomDropdowns();
+      renderApp();
+    });
+  });
+
+  // Add custom box to tray
+  const addBoxBtn = document.getElementById('add-custom-box-btn') || document.getElementById('add-custom-box-btn-sidebar');
+  if (addBoxBtn) {
+    addBoxBtn.addEventListener('click', () => {
+      const isBdt = state.currency === 'BDT';
+      const boxItem = {
+        id: 'custom-box-' + Date.now(),
+        name: `Bespoke ${boxConfig.size}-Piece Tasting Box`,
+        edition: 'Custom Curation',
+        weight: `${boxConfig.size * 200}g • Hand-Tied`,
+        price: boxConfig.size === 4 ? 35 : 50,
+        priceBdt: boxConfig.size === 4 ? 1370 : 1980,
+        image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBJ7WdztIeHaC9RePnkPQi9E59oz7eXL-Xp90Y1cLrtgi4Ms48U7pI7Y2haSacEHaQZ7skBwbpcIMj102UYcMQXbipXwGglTe0Oe6q31QdKGRu7Gruf_vw2XI6X71quMrS17OFoGAwZtYyOjTH4Rlql6MfWoLhQmzX_V5xzF9btWryP9-dZdzwA0X1iLQIPg7SbkTCjVzEjvoKEoCfkcCELW4Ok2p4cPUjoLRSductNdZBcFlagSNarGw'
+      };
+      addToCart(boxItem, 1);
+      confetti({
+        particleCount: 40,
+        spread: 60,
+        origin: { y: 0.7 }
+      });
+      navigateTo('cart');
+    });
+  }
+}
+
+// Global click outside listener to close custom selects
+window.addEventListener('click', (e) => {
+  if (!e.target.closest('.custom-select-container')) {
+    closeAllCustomDropdowns();
+    renderApp();
+  }
+});
+
+
+// Subscribe to state updates
+subscribe(() => {
+  renderApp();
+});
+
+// Initial mount
+renderApp();
