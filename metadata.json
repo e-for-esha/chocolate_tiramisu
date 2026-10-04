@@ -1,6 +1,0 @@
-{
-  "name": "Chocolate Tiramisu by Esha",
-  "description": "Haute Pâtisserie digital atelier featuring handcrafted Italian tiramisu, single-origin espresso soak, velvet mascarpone, and temperature-controlled cold dispatch.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}
