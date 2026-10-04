@@ -29,6 +29,9 @@ export function renderHeader() {
           <button data-nav="gallery" class="min-h-10 rounded-full px-4 font-label-interactive text-[12px] tracking-wider uppercase transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${active === 'gallery' ? 'bg-white/85 text-[#1b1c1a] font-semibold shadow-sm' : 'text-[#4e4540] hover:bg-white/60 hover:text-[#1b1c1a]'}">
             Gallery
           </button>
+          <button data-nav="contact" class="min-h-10 rounded-full px-4 font-label-interactive text-[12px] tracking-wider uppercase transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${active === 'contact' ? 'bg-white/85 text-[#1b1c1a] font-semibold shadow-sm' : 'text-[#4e4540] hover:bg-white/60 hover:text-[#1b1c1a]'}">
+            Contact
+          </button>
         </nav>
 
         <!-- Right Utilities -->
