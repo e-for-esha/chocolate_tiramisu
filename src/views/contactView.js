@@ -12,7 +12,7 @@ export function renderContactView() {
           <aside class="flex flex-col gap-8" aria-label="Atelier contact information">
             <section class="flex flex-col gap-3 border-b border-[#d1c4bd]/50 pb-7">
               <h2 class="font-label-uppercase text-[11px] font-bold uppercase tracking-widest text-[#785748]">Write to us</h2>
-              <a class="inline-flex min-h-11 w-fit items-center gap-2 font-display-hero text-[20px] text-[#1b1c1a] underline decoration-[#d1c4bd] underline-offset-4 transition-colors hover:text-[#785748] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#785748]" href="mailto:atelier@esha-tiramisu.com">
+              <a class="inline-flex min-h-11 w-fit items-center gap-2 font-display-hero text-[20px] text-[#1b1c1a] underline decoration-[#d1c4bd] underline-offset-4 transition-colors hover:text-[#785748] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#785748]" href="mailto:projectbyesha@gmail.com">
                 atelier@esha-tiramisu.com
                 <span class="material-symbols-outlined text-[18px]" aria-hidden="true">open_in_new</span>
               </a>
