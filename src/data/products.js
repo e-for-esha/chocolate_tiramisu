@@ -1,4 +1,4 @@
-export const PRODUCTS = [
+const CORE_PRODUCTS = [
   {
     id: 'classic-milanese',
     name: 'Classic Milanese Tiramisu Tin',
@@ -15,24 +15,6 @@ export const PRODUCTS = [
     image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDKFHvzDRFk93Wv99KhoeZrvTgbtTVqEfbTC7jqGNx1uE0CN2DZv-0Jve7Qw22Usr75wDVrre1aauStGpduRF2OVTF19cGxInalZq7d7k2L5NxXgbJXQLgMNK9GQ_t4ps6r3XDxiQJfSKfFQaO82zVO_BCIq3cSre8jP_tQtPgKH6or0Han8A2GfVqBuRcNqXdwlQLhhVTvckQkJzg6w9sEXWwT7DyvIHvcv1eL5Nmq5zBtg_y2YkF7WQ',
     description: 'Lush mascarpone cream, single-origin Ethiopian espresso soak, artisanal cocoa sablé crisps.',
     flavorNotes: ['Dark Cacao', 'Single-Origin Espresso', 'Vanilla Bean'],
-    dietary: []
-  },
-  {
-    id: 'torta-cioccolato',
-    name: 'Torta al Cioccolato & Mascarpone',
-    edition: 'Artisanal Cake',
-    category: 'cakes',
-    price: 68.00,
-    priceBdt: 2750,
-    weight: '900g',
-    portion: 'ceremonial',
-    rating: 5.0,
-    reviews: 42,
-    badge: 'Limited Batch',
-    badgeType: 'secondary',
-    image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAghR6pyv2v7dizPIyLyFRvKM1m-A1am4_OkGgp4QehzhkCj6Yr-9E4peGmq4CZIKZ7GC0VgPEQ5ym5S_saTPDidUSfoD_wusvjZxWDKZTGnOWWdPbbhr7pDQKhYZvjXSQ-JZcyW4YSNxdz6EvTSBPROYsNWJrMtzAIj3dCKdEhh5joJ-nUzyh1dfoviTtchcBENriIXay36fOXqWo62YHae4sIIvTwkbqn1Lqs6qtcee0_nSUyI5WQ',
-    description: 'Layered sponge infused with dark rum extract, espresso whipped ganache, and hazelnut praline dust.',
-    flavorNotes: ['Dark Cacao', 'Piedmont Hazelnut'],
     dietary: []
   },
   {
@@ -140,3 +122,73 @@ export const PRODUCTS = [
     dietary: []
   }
 ];
+
+const FLAVOR_COLLECTIONS = [
+  { name: 'Venetian Dark Cacao', notes: ['Dark Cacao', 'Single-Origin Espresso'], detail: '72% Venezuelan cacao with a measured Ethiopian espresso finish.', dietary: [] },
+  { name: 'Piedmont Hazelnut Praline', notes: ['Piedmont Hazelnut', 'Dark Cacao'], detail: 'Roasted Piedmont hazelnuts folded through gianduja mascarpone.', dietary: [] },
+  { name: 'Madagascar Vanilla Bean', notes: ['Vanilla Bean', 'Single-Origin Espresso'], detail: 'Madagascar vanilla bean softens a delicate cold-brew espresso soak.', dietary: ['decaf'] },
+  { name: 'Marsala Fig & Cacao', notes: ['Marsala Wine', 'Dark Cacao'], detail: 'Aged Marsala, ripe fig preserve, and a fine dark-cacao finish.', dietary: [] },
+  { name: 'Espresso Crema', notes: ['Single-Origin Espresso', 'Vanilla Bean'], detail: 'Slow-steeped single-origin espresso with airy vanilla mascarpone.', dietary: [] },
+  { name: 'Hazelnut Espresso', notes: ['Piedmont Hazelnut', 'Single-Origin Espresso'], detail: 'Piedmont hazelnut cream balanced with a double espresso soak.', dietary: [] },
+  { name: 'Cacao & Vanilla', notes: ['Dark Cacao', 'Vanilla Bean'], detail: 'Dark cacao sablé layered with fragrant vanilla bean mascarpone.', dietary: ['alcohol-free'] },
+  { name: 'Marsala Espresso Reserve', notes: ['Marsala Wine', 'Single-Origin Espresso'], detail: 'A restrained pour of aged Marsala meets a concentrated espresso soak.', dietary: [] },
+  { name: 'Hazelnut Vanilla Silk', notes: ['Piedmont Hazelnut', 'Vanilla Bean'], detail: 'Toasted hazelnut praline and vanilla cream in soft, distinct layers.', dietary: ['alcohol-free'] },
+  { name: 'Cacao Espresso Intenso', notes: ['Dark Cacao', 'Single-Origin Espresso'], detail: 'Intense dark chocolate and long-roast espresso with cocoa sablé.', dietary: ['gluten-friendly'] },
+  { name: 'Marsala Vanilla Cream', notes: ['Marsala Wine', 'Vanilla Bean'], detail: 'Vanilla mascarpone carries the warm, mellow notes of aged Marsala.', dietary: [] },
+  { name: 'Hazelnut & Marsala', notes: ['Piedmont Hazelnut', 'Marsala Wine'], detail: 'Nutty gianduja cream with a rounded Marsala-soaked sponge.', dietary: [] },
+  { name: 'Cacao Marsala Nocturne', notes: ['Dark Cacao', 'Marsala Wine'], detail: 'Bittersweet Venezuelan cacao with a subtle wine-infused finish.', dietary: [] },
+  { name: 'Vanilla Afterglow', notes: ['Vanilla Bean'], detail: 'A gentle, caffeine-free vanilla mascarpone with a delicate cocoa dusting.', dietary: ['decaf', 'alcohol-free'] },
+  { name: 'Hazelnut Decaf Evening', notes: ['Piedmont Hazelnut', 'Vanilla Bean'], detail: 'Hazelnut praline and smooth decaffeinated coffee for an evening serve.', dietary: ['decaf'] },
+  { name: 'Espresso & Cocoa Velvet', notes: ['Single-Origin Espresso', 'Dark Cacao'], detail: 'Silky mascarpone, espresso-soaked layers, and a dark cocoa veil.', dietary: ['gluten-friendly'] },
+  { name: 'Vanilla Marsala Sonata', notes: ['Vanilla Bean', 'Marsala Wine'], detail: 'Vanilla bean cream and the soft fruit notes of traditional Marsala.', dietary: [] },
+  { name: 'Piedmont Cacao Crunch', notes: ['Piedmont Hazelnut', 'Dark Cacao'], detail: 'Caramelized hazelnut pieces bring a crisp contrast to dark cacao cream.', dietary: ['gluten-friendly'] },
+  { name: 'Espresso Marsala Classic', notes: ['Single-Origin Espresso', 'Marsala Wine'], detail: 'A classic pairing of slow-brewed espresso and aged Marsala.', dietary: [] },
+  { name: 'Vanilla Cacao Cloud', notes: ['Vanilla Bean', 'Dark Cacao'], detail: 'Light vanilla mascarpone layered with fine-shaved dark chocolate.', dietary: ['alcohol-free'] },
+  { name: 'Hazelnut Espresso No. 02', notes: ['Piedmont Hazelnut', 'Single-Origin Espresso'], detail: 'A deeper roast and praline cream give this edition a lasting finish.', dietary: ['gluten-friendly'] },
+  { name: 'Cacao Reserve 72%', notes: ['Dark Cacao'], detail: 'A focused 72% cacao profile with delicate mascarpone and cocoa sablé.', dietary: ['alcohol-free'] },
+  { name: 'Espresso Vanilla Decaf', notes: ['Single-Origin Espresso', 'Vanilla Bean'], detail: 'Decaffeinated espresso aroma paired with mellow vanilla bean cream.', dietary: ['decaf', 'alcohol-free'] },
+  { name: 'Piedmont Hazelnut Decaf', notes: ['Piedmont Hazelnut', 'Vanilla Bean'], detail: 'Toasted Piedmont hazelnut with a smooth, decaffeinated coffee finish.', dietary: ['decaf'] }
+];
+
+const PRODUCT_FORMATS = [
+  { key: 'individual', category: 'tins', suffix: 'Single Tiramisu Tin', edition: 'Individual Edition', price: 29, priceBdt: 1150, weight: '300g', portion: 'individual' },
+  { key: 'shareable', category: 'tins', suffix: 'Shareable Tiramisu Tin', edition: 'Atelier Tin', price: 42, priceBdt: 1680, weight: '500g', portion: 'shareable' },
+  { key: 'celebration', category: 'cakes', suffix: 'Celebration Tiramisu Cake', edition: 'Celebration Edition', price: 82, priceBdt: 3300, weight: '1.2kg', portion: 'ceremonial' },
+  { key: 'flight', category: 'flights', suffix: 'Tasting Flight', edition: 'Tasting Collection', price: 56, priceBdt: 2250, weight: '4 × 120g', portion: 'shareable' }
+];
+
+const PRODUCT_IMAGES = CORE_PRODUCTS.map(product => product.image);
+
+const CURATED_PRODUCTS = FLAVOR_COLLECTIONS.flatMap((collection, collectionIndex) =>
+  PRODUCT_FORMATS.map((format, formatIndex) => {
+    const priceAdjustment = ((collectionIndex * 7 + formatIndex * 3) % 9) - 4;
+    const rating = 4.6 + ((collectionIndex * 3 + formatIndex) % 5) / 10;
+    const badge = collectionIndex === 0 && formatIndex === 0
+      ? 'Atelier Pick'
+      : collectionIndex % 7 === 0 && formatIndex === 2
+        ? 'Celebration Size'
+        : collectionIndex % 6 === 0 && formatIndex === 3
+          ? 'Tasting Flight'
+          : '';
+
+    return {
+      id: `${collection.name}-${format.key}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''),
+      name: `${collection.name} ${format.suffix}`,
+      edition: format.edition,
+      category: format.category,
+      price: format.price + priceAdjustment,
+      priceBdt: format.priceBdt + priceAdjustment * 40,
+      weight: format.weight,
+      portion: format.portion,
+      rating: Number(rating.toFixed(1)),
+      reviews: 18 + ((collectionIndex * 37 + formatIndex * 19) % 190),
+      ...(badge ? { badge, badgeType: formatIndex === 3 ? 'tertiary' : 'secondary' } : {}),
+      image: PRODUCT_IMAGES[(collectionIndex + formatIndex) % PRODUCT_IMAGES.length],
+      description: `${collection.detail} Prepared fresh in our ${format.suffix.toLowerCase()}.`,
+      flavorNotes: [...collection.notes],
+      dietary: [...collection.dietary]
+    };
+  })
+);
+
+export const PRODUCTS = [...CORE_PRODUCTS, ...CURATED_PRODUCTS];
