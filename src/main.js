@@ -10,6 +10,8 @@ import {
   applyCoupon, 
   removeCoupon, 
   toggleWishlist,
+  toggleMobileMenu,
+  closeMobileMenu,
   showToast
 } from './state.js';
 import { PRODUCTS } from './data/products.js';
@@ -99,9 +101,8 @@ function attachEventHandlers() {
       e.preventDefault();
       const target = el.getAttribute('data-nav');
       if (target === 'wishlist') {
-        state.mobileMenuOpen = false;
         setWishlistModal(true);
-        renderApp();
+        closeMobileMenu();
       } else {
         navigateTo(target);
       }
@@ -149,17 +150,11 @@ function attachEventHandlers() {
   // Mobile hamburger menu
   const mobileMenuToggle = document.getElementById('mobile-menu-toggle');
   if (mobileMenuToggle) {
-    mobileMenuToggle.addEventListener('click', () => {
-      state.mobileMenuOpen = !state.mobileMenuOpen;
-      renderApp();
-    });
+    mobileMenuToggle.addEventListener('click', toggleMobileMenu);
   }
   const mobileMenuScrim = document.getElementById('mobile-menu-scrim');
   if (mobileMenuScrim) {
-    mobileMenuScrim.addEventListener('click', () => {
-      state.mobileMenuOpen = false;
-      renderApp();
-    });
+    mobileMenuScrim.addEventListener('click', closeMobileMenu);
   }
 
   // Wishlist modal close
@@ -649,16 +644,14 @@ window.addEventListener('click', (e) => {
 
 // Close the mobile menu on Escape or when growing past the md breakpoint
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && state.mobileMenuOpen) {
-    state.mobileMenuOpen = false;
-    renderApp();
+  if (e.key === 'Escape') {
+    closeMobileMenu();
   }
 });
 
 window.addEventListener('resize', () => {
-  if (state.mobileMenuOpen && window.matchMedia('(min-width: 768px)').matches) {
-    state.mobileMenuOpen = false;
-    renderApp();
+  if (window.matchMedia('(min-width: 768px)').matches) {
+    closeMobileMenu();
   }
 });
 

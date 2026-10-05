@@ -27,18 +27,21 @@ export function renderHeader() {
   const totals = getCartTotals();
   const active = state.activePage;
   const menuOpen = state.mobileMenuOpen;
+  const menuAnim = state.mobileMenuClosing ? 'animate-header-menu-out' : 'animate-header-menu-in';
+  const scrimAnim = state.mobileMenuClosing ? 'animate-header-scrim-out' : 'animate-header-scrim-in';
 
   return `
     <header class="fixed inset-x-0 top-0 z-50 px-3 pt-2 md:px-6 md:pt-3">
       ${menuOpen ? `
-        <div id="mobile-menu-scrim" class="fixed inset-0 z-40 md:hidden" aria-hidden="true"></div>
+        <div id="mobile-menu-scrim" class="fixed inset-0 z-40 bg-[#241913]/20 md:hidden ${scrimAnim}"></div>
       ` : ''}
       <div class="relative mx-auto flex h-[68px] w-full max-w-[1440px] items-center justify-between rounded-2xl border border-white/80 bg-[#fcf9f6]/75 px-4 shadow-[0_12px_40px_rgba(36,25,19,0.12)] backdrop-blur-2xl backdrop-saturate-150 md:px-8 lg:px-10">
 
         <!-- Brand Logo & Mobile Menu Trigger -->
         <div class="flex items-center gap-3 md:gap-4">
           <button id="mobile-menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="${menuOpen}" aria-controls="mobile-nav-panel" class="md:hidden flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#4e4540] transition-colors duration-200 hover:bg-white/70 hover:text-[#1b1c1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${menuOpen ? 'bg-white/85 text-[#1b1c1a]' : ''}">
-            <span class="material-symbols-outlined text-[22px]">${menuOpen ? 'close' : 'menu'}</span>
+            <span class="material-symbols-outlined absolute text-[22px] transition-all duration-200 ease-out ${menuOpen ? 'rotate-90 scale-75 opacity-0' : 'rotate-0 scale-100 opacity-100'}">menu</span>
+            <span class="material-symbols-outlined absolute text-[22px] transition-all duration-200 ease-out ${menuOpen ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-75 opacity-0'}">close</span>
           </button>
           <img alt="Brand logo" class="h-8 w-auto object-contain cursor-pointer" data-nav="home" src="https://lh3.googleusercontent.com/aida/AEtjO1UI2TbVuMaJLsBtbzBP5SXDTbdztBq6O4a881pZ1HJdPSRPRfzkbcL5XqHDTzMlsvRm3P3-0Ha0NRfExKscA53P97W0m2Sg3Rd4Y1A0wgG8jhgnFydHq06HIWss0KLNaksqRD0-OiFDrkh2L-5LbFblQ7MdZ7nV3Tod0X0kCqkyUsmwIcR2QSmzAoIBa-1plQN_0bvdrgifeEfG38ozHn-WlD4_OEgOCEF8T-H9Lx2a_8jufNHGpaSSscjf"/>
         </div>
@@ -54,7 +57,7 @@ export function renderHeader() {
 
         <!-- Mobile Navigation Panel -->
         ${menuOpen ? `
-        <nav id="mobile-nav-panel" aria-label="Mobile" class="md:hidden absolute inset-x-0 top-[calc(100%+0.5rem)] z-10 flex flex-col gap-1 rounded-2xl border border-white/80 bg-[#fcf9f6]/95 p-2 shadow-[0_12px_40px_rgba(36,25,19,0.12)] backdrop-blur-2xl backdrop-saturate-150">
+        <nav id="mobile-nav-panel" aria-label="Mobile" class="md:hidden absolute inset-x-0 top-[calc(100%+0.5rem)] z-10 flex flex-col gap-1 rounded-2xl border border-white/80 bg-[#fcf9f6]/95 p-2 shadow-[0_12px_40px_rgba(36,25,19,0.12)] backdrop-blur-2xl backdrop-saturate-150 ${menuAnim}">
           ${NAV_ITEMS.map(item => `
             <button data-nav="${item.id}" aria-current="${active === item.id ? 'page' : 'false'}" class="flex min-h-11 w-full items-center justify-between rounded-xl px-4 text-left ${navPillClass(active === item.id)}">
               ${item.label}

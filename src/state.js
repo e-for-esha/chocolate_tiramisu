@@ -1,6 +1,8 @@
 export const state = {
   activePage: 'home', // 'home' | 'menu' | 'cart' | 'checkout' | 'account' | 'build-box' | 'gallery'
   mobileMenuOpen: false,
+  mobileMenuClosing: false,
+  mobileMenuTimeout: null,
   currency: 'BDT', // 'BDT' (৳), 'USD' ($), 'EUR' (€)
   cart: [
   ],
@@ -38,9 +40,42 @@ export function notify() {
   listeners.forEach(fn => fn(state));
 }
 
+const MOBILE_MENU_EXIT_MS = 170;
+
+function scheduleMobileMenuUnmount() {
+  if (state.mobileMenuTimeout) clearTimeout(state.mobileMenuTimeout);
+  state.mobileMenuTimeout = setTimeout(() => {
+    state.mobileMenuOpen = false;
+    state.mobileMenuClosing = false;
+    state.mobileMenuTimeout = null;
+    notify();
+  }, MOBILE_MENU_EXIT_MS);
+}
+
+function markMobileMenuClosing() {
+  if (!state.mobileMenuOpen || state.mobileMenuClosing) return false;
+  state.mobileMenuClosing = true;
+  scheduleMobileMenuUnmount();
+  return true;
+}
+
+export function toggleMobileMenu() {
+  if (state.mobileMenuOpen) {
+    if (markMobileMenuClosing()) notify();
+    return;
+  }
+  state.mobileMenuOpen = true;
+  state.mobileMenuClosing = false;
+  notify();
+}
+
+export function closeMobileMenu() {
+  if (markMobileMenuClosing()) notify();
+}
+
 export function navigateTo(page) {
   state.activePage = page;
-  state.mobileMenuOpen = false;
+  markMobileMenuClosing();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   notify();
 }
