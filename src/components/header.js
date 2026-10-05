@@ -1,46 +1,83 @@
 import { state, getCartTotals } from '../state.js';
 
+const NAV_ITEMS = [
+  { id: 'home', label: 'Home' },
+  { id: 'menu', label: 'Menu' },
+  // { id: 'build-box', label: 'Build a Box' },
+  { id: 'gallery', label: 'Gallery' },
+  { id: 'contact', label: 'Contact' }
+];
+
+function navPillClass(isActive) {
+  return `font-label-interactive text-[12px] tracking-wider uppercase transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${isActive ? 'bg-white/85 text-[#1b1c1a] font-semibold shadow-sm' : 'text-[#4e4540] hover:bg-white/60 hover:text-[#1b1c1a]'}`;
+}
+
+function currencyButtonClass(curr, heightClass = 'min-h-8') {
+  return `${heightClass} rounded-full px-3 transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#785748] ${state.currency === curr ? 'bg-white/90 text-[#1b1c1a] shadow-sm' : 'hover:bg-white/55 hover:text-[#1b1c1a]'}`;
+}
+
+function currencyOptions(heightClass) {
+  return `
+    <button data-currency="BDT" aria-pressed="${state.currency === 'BDT'}" class="${currencyButtonClass('BDT', heightClass)}">৳ BDT</button>
+    <button data-currency="USD" aria-pressed="${state.currency === 'USD'}" class="${currencyButtonClass('USD', heightClass)}">$ USD</button>
+  `;
+}
+
 export function renderHeader() {
   const totals = getCartTotals();
   const active = state.activePage;
+  const menuOpen = state.mobileMenuOpen;
 
   return `
     <header class="fixed inset-x-0 top-0 z-50 px-3 pt-2 md:px-6 md:pt-3">
-      <div class="mx-auto flex h-[68px] w-full max-w-[1440px] items-center justify-between rounded-2xl border border-white/80 bg-[#fcf9f6]/75 px-4 shadow-[0_12px_40px_rgba(36,25,19,0.12)] backdrop-blur-2xl backdrop-saturate-150 md:px-8 lg:px-10">
-        
-        <!-- Brand Logo & Title -->
-        <div class="flex items-center gap-3">
+      ${menuOpen ? `
+        <div id="mobile-menu-scrim" class="fixed inset-0 z-40 md:hidden" aria-hidden="true"></div>
+      ` : ''}
+      <div class="relative mx-auto flex h-[68px] w-full max-w-[1440px] items-center justify-between rounded-2xl border border-white/80 bg-[#fcf9f6]/75 px-4 shadow-[0_12px_40px_rgba(36,25,19,0.12)] backdrop-blur-2xl backdrop-saturate-150 md:px-8 lg:px-10">
+
+        <!-- Brand Logo & Mobile Menu Trigger -->
+        <div class="flex items-center gap-3 md:gap-4">
+          <button id="mobile-menu-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="${menuOpen}" aria-controls="mobile-nav-panel" class="md:hidden flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[#4e4540] transition-colors duration-200 hover:bg-white/70 hover:text-[#1b1c1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${menuOpen ? 'bg-white/85 text-[#1b1c1a]' : ''}">
+            <span class="material-symbols-outlined text-[22px]">${menuOpen ? 'close' : 'menu'}</span>
+          </button>
           <img alt="Brand logo" class="h-8 w-auto object-contain cursor-pointer" data-nav="home" src="https://lh3.googleusercontent.com/aida/AEtjO1UI2TbVuMaJLsBtbzBP5SXDTbdztBq6O4a881pZ1HJdPSRPRfzkbcL5XqHDTzMlsvRm3P3-0Ha0NRfExKscA53P97W0m2Sg3Rd4Y1A0wgG8jhgnFydHq06HIWss0KLNaksqRD0-OiFDrkh2L-5LbFblQ7MdZ7nV3Tod0X0kCqkyUsmwIcR2QSmzAoIBa-1plQN_0bvdrgifeEfG38ozHn-WlD4_OEgOCEF8T-H9Lx2a_8jufNHGpaSSscjf"/>
         </div>
 
         <!-- Center Navigation -->
         <nav class="hidden md:flex items-center gap-1 rounded-full border border-white/70 bg-white/35 p-1 shadow-inner shadow-white/50">
-          <button data-nav="home" class="min-h-10 rounded-full px-4 font-label-interactive text-[12px] tracking-wider uppercase transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${active === 'home' ? 'bg-white/85 text-[#1b1c1a] font-semibold shadow-sm' : 'text-[#4e4540] hover:bg-white/60 hover:text-[#1b1c1a]'}">
-            Home
-          </button>
-          <button data-nav="menu" class="min-h-10 rounded-full px-4 font-label-interactive text-[12px] tracking-wider uppercase transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${active === 'menu' ? 'bg-white/85 text-[#1b1c1a] font-semibold shadow-sm' : 'text-[#4e4540] hover:bg-white/60 hover:text-[#1b1c1a]'}">
-            Menu
-          </button>
-          <!--
-          <button data-nav="build-box" class="min-h-10 rounded-full px-4 font-label-interactive text-[12px] tracking-wider uppercase transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${active === 'build-box' ? 'bg-white/85 text-[#1b1c1a] font-semibold shadow-sm' : 'text-[#4e4540] hover:bg-white/60 hover:text-[#1b1c1a]'}">
-            Build a Box
-          </button>
-          -->
-          <button data-nav="gallery" class="min-h-10 rounded-full px-4 font-label-interactive text-[12px] tracking-wider uppercase transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${active === 'gallery' ? 'bg-white/85 text-[#1b1c1a] font-semibold shadow-sm' : 'text-[#4e4540] hover:bg-white/60 hover:text-[#1b1c1a]'}">
-            Gallery
-          </button>
-          <button data-nav="contact" class="min-h-10 rounded-full px-4 font-label-interactive text-[12px] tracking-wider uppercase transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748] ${active === 'contact' ? 'bg-white/85 text-[#1b1c1a] font-semibold shadow-sm' : 'text-[#4e4540] hover:bg-white/60 hover:text-[#1b1c1a]'}">
-            Contact
-          </button>
+          ${NAV_ITEMS.map(item => `
+            <button data-nav="${item.id}" aria-current="${active === item.id ? 'page' : 'false'}" class="min-h-10 rounded-full px-4 ${navPillClass(active === item.id)}">
+              ${item.label}
+            </button>
+          `).join('')}
         </nav>
+
+        <!-- Mobile Navigation Panel -->
+        ${menuOpen ? `
+        <nav id="mobile-nav-panel" aria-label="Mobile" class="md:hidden absolute inset-x-0 top-[calc(100%+0.5rem)] z-10 flex flex-col gap-1 rounded-2xl border border-white/80 bg-[#fcf9f6]/95 p-2 shadow-[0_12px_40px_rgba(36,25,19,0.12)] backdrop-blur-2xl backdrop-saturate-150">
+          ${NAV_ITEMS.map(item => `
+            <button data-nav="${item.id}" aria-current="${active === item.id ? 'page' : 'false'}" class="flex min-h-11 w-full items-center justify-between rounded-xl px-4 text-left ${navPillClass(active === item.id)}">
+              ${item.label}
+              <span class="material-symbols-outlined text-[18px] opacity-60">arrow_forward</span>
+            </button>
+          `).join('')}
+
+          <!-- Currency Toggle -->
+          <div class="mt-1 flex items-center justify-between gap-3 border-t border-[#d1c4bd]/40 px-4 pt-3 pb-1">
+            <span class="font-label-uppercase text-[11px] tracking-[0.14em] uppercase text-[#80756f]">Currency</span>
+            <div class="flex min-h-10 items-center rounded-full border border-white/75 bg-white/45 p-1 text-[11px] font-medium text-[#4e4540] shadow-sm shadow-[#241913]/5">
+${currencyOptions('min-h-11')}
+            </div>
+          </div>
+        </nav>
+        ` : ''}
 
         <!-- Right Utilities -->
         <div class="flex items-center gap-3 md:gap-4">
           
           <!-- Currency Toggle -->
           <div class="hidden sm:flex min-h-10 items-center rounded-full border border-white/75 bg-white/45 p-1 text-[11px] font-medium text-[#4e4540] shadow-sm shadow-[#241913]/5">
-            <button id="toggle-curr-bdt" class="min-h-8 rounded-full px-3 transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#785748] ${state.currency === 'BDT' ? 'bg-white/90 text-[#1b1c1a] shadow-sm' : 'hover:bg-white/55 hover:text-[#1b1c1a]'}">৳ BDT</button>
-            <button id="toggle-curr-usd" class="min-h-8 rounded-full px-3 transition-all duration-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#785748] ${state.currency === 'USD' ? 'bg-white/90 text-[#1b1c1a] shadow-sm' : 'hover:bg-white/55 hover:text-[#1b1c1a]'}">$ USD</button>
+            ${currencyOptions()}
           </div>
 
           <!-- Wishlist Button -->

@@ -89,6 +89,7 @@ function renderApp() {
   `;
 
   attachEventHandlers();
+  document.body.classList.toggle('overflow-hidden', state.mobileMenuOpen);
 }
 
 function attachEventHandlers() {
@@ -98,6 +99,7 @@ function attachEventHandlers() {
       e.preventDefault();
       const target = el.getAttribute('data-nav');
       if (target === 'wishlist') {
+        state.mobileMenuOpen = false;
         setWishlistModal(true);
         renderApp();
       } else {
@@ -136,18 +138,26 @@ function attachEventHandlers() {
     });
   }
 
-  // Currency switcher
-  const currBdtBtn = document.getElementById('toggle-curr-bdt');
-  const currUsdBtn = document.getElementById('toggle-curr-usd');
-  if (currBdtBtn) {
-    currBdtBtn.addEventListener('click', () => {
-      state.currency = 'BDT';
+  // Currency switcher (desktop bar + mobile panel share the same handler)
+  document.querySelectorAll('[data-currency]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.currency = btn.getAttribute('data-currency');
+      renderApp();
+    });
+  });
+
+  // Mobile hamburger menu
+  const mobileMenuToggle = document.getElementById('mobile-menu-toggle');
+  if (mobileMenuToggle) {
+    mobileMenuToggle.addEventListener('click', () => {
+      state.mobileMenuOpen = !state.mobileMenuOpen;
       renderApp();
     });
   }
-  if (currUsdBtn) {
-    currUsdBtn.addEventListener('click', () => {
-      state.currency = 'USD';
+  const mobileMenuScrim = document.getElementById('mobile-menu-scrim');
+  if (mobileMenuScrim) {
+    mobileMenuScrim.addEventListener('click', () => {
+      state.mobileMenuOpen = false;
       renderApp();
     });
   }
@@ -634,6 +644,21 @@ window.addEventListener('click', (e) => {
     const hadOpenDropdown = openDropdowns.size > 0;
     closeAllCustomDropdowns();
     if (hadOpenDropdown) renderApp();
+  }
+});
+
+// Close the mobile menu on Escape or when growing past the md breakpoint
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && state.mobileMenuOpen) {
+    state.mobileMenuOpen = false;
+    renderApp();
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (state.mobileMenuOpen && window.matchMedia('(min-width: 768px)').matches) {
+    state.mobileMenuOpen = false;
+    renderApp();
   }
 });
 

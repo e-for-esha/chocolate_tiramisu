@@ -1,5 +1,6 @@
 export const state = {
   activePage: 'home', // 'home' | 'menu' | 'cart' | 'checkout' | 'account' | 'build-box' | 'gallery'
+  mobileMenuOpen: false,
   currency: 'BDT', // 'BDT' (৳), 'USD' ($), 'EUR' (€)
   cart: [
   ],
@@ -39,6 +40,7 @@ export function notify() {
 
 export function navigateTo(page) {
   state.activePage = page;
+  state.mobileMenuOpen = false;
   window.scrollTo({ top: 0, behavior: 'smooth' });
   notify();
 }
