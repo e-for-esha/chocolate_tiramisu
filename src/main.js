@@ -12,6 +12,8 @@ import {
   toggleWishlist,
   toggleMobileMenu,
   closeMobileMenu,
+  startPageLoad,
+  FIRST_LOAD_MS,
   showToast
 } from './state.js';
 import { PRODUCTS } from './data/products.js';
@@ -43,6 +45,7 @@ import {
   setOrderSuccessModal
 } from './components/modals.js';
 import { toggleCustomDropdown, closeAllCustomDropdowns, openDropdowns } from './components/customSelect.js';
+import { renderPreloader, syncPreloaderProgress } from './components/preloader.js';
 
 const root = document.getElementById('root');
 
@@ -78,6 +81,7 @@ function renderApp() {
   }
 
   root.innerHTML = `
+    ${renderPreloader()}
     <div class="min-h-screen flex flex-col justify-between bg-[#fcf9f6] text-[#1b1c1a]">
       ${renderHeader()}
       <main class="w-full pt-20 flex-grow">
@@ -91,7 +95,8 @@ function renderApp() {
   `;
 
   attachEventHandlers();
-  document.body.classList.toggle('overflow-hidden', state.mobileMenuOpen);
+  document.body.classList.toggle('overflow-hidden', state.mobileMenuOpen || state.pageLoading);
+  syncPreloaderProgress();
 }
 
 function attachEventHandlers() {
@@ -661,5 +666,6 @@ subscribe(() => {
   renderApp();
 });
 
-// Initial mount
+// Initial mount, behind the load curtain
+startPageLoad(FIRST_LOAD_MS);
 renderApp();

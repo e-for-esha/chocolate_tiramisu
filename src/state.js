@@ -23,7 +23,10 @@ export const state = {
   freeShippingThresholdBdt: 3500,
   freeShippingThresholdUsd: 85,
   toastMessage: null,
-  toastTimeout: null
+  toastTimeout: null,
+  pageLoading: true,
+  pageLoadStartedAt: 0,
+  pageLoadTimer: null
 };
 
 const listeners = [];
@@ -73,9 +76,39 @@ export function closeMobileMenu() {
   if (markMobileMenuClosing()) notify();
 }
 
+// Curtain timings. The first paint gets a deliberate ~3s reveal, then every
+// navigation draws a random 1-1.5s duration so the wait never feels canned.
+// These are the single source of truth: startPageLoad copies the chosen value
+// onto state.pageLoadDuration, which both the lift timer and the progress
+// sweep read, so nothing needs to be kept in sync by hand elsewhere.
+export const FIRST_LOAD_MS = 3000;
+export const NAV_LOAD_MIN_MS = 1000;
+export const NAV_LOAD_MAX_MS = 1500;
+
+function randomNavigationDuration() {
+  const span = NAV_LOAD_MAX_MS - NAV_LOAD_MIN_MS + 1;
+  return NAV_LOAD_MIN_MS + Math.floor(Math.random() * span);
+}
+
+// Kick off a page load curtain. Callers render once afterwards; this never
+// notifies on its own so a navigation stays a single re-render.
+export function startPageLoad(durationMs = randomNavigationDuration()) {
+  if (state.pageLoadTimer) clearTimeout(state.pageLoadTimer);
+  state.pageLoadDuration = durationMs;
+  state.pageLoading = true;
+  state.pageLoadStartedAt = performance.now();
+  state.pageLoadTimer = setTimeout(() => {
+    state.pageLoading = false;
+    state.pageLoadTimer = null;
+    notify();
+  }, state.pageLoadDuration);
+}
+
 export function navigateTo(page) {
+  const pageChanged = page !== state.activePage;
   state.activePage = page;
   markMobileMenuClosing();
+  if (pageChanged) startPageLoad();
   window.scrollTo({ top: 0, behavior: 'smooth' });
   notify();
 }
