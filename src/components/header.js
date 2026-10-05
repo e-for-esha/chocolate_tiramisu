@@ -28,14 +28,13 @@ export function renderHeader() {
   const active = state.activePage;
   const menuOpen = state.mobileMenuOpen;
   const menuAnim = state.mobileMenuClosing ? 'animate-header-menu-out' : 'animate-header-menu-in';
-  const scrimAnim = state.mobileMenuClosing ? 'animate-header-scrim-out' : 'animate-header-scrim-in';
 
   return `
     <header class="fixed inset-x-0 top-0 z-50 px-3 pt-2 md:px-6 md:pt-3">
       ${menuOpen ? `
-        <div id="mobile-menu-scrim" class="fixed inset-0 z-40 bg-[#241913]/20 md:hidden ${scrimAnim}"></div>
+        <div id="mobile-menu-scrim" class="fixed inset-0 z-40 md:hidden"></div>
       ` : ''}
-      <div class="relative mx-auto flex h-[68px] w-full max-w-[1440px] items-center justify-between rounded-2xl border border-white/80 bg-[#fcf9f6]/75 px-4 shadow-[0_12px_40px_rgba(36,25,19,0.12)] backdrop-blur-2xl backdrop-saturate-150 md:px-8 lg:px-10">
+      <div class="relative z-50 mx-auto flex h-[68px] w-full max-w-[1440px] items-center justify-between rounded-2xl border border-white/80 bg-[#fcf9f6]/75 px-4 shadow-[0_12px_40px_rgba(36,25,19,0.12)] backdrop-blur-2xl backdrop-saturate-150 md:px-8 lg:px-10">
 
         <!-- Brand Logo & Mobile Menu Trigger -->
         <div class="flex items-center gap-3 md:gap-4">

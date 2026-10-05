@@ -52,8 +52,14 @@
 
   --animate-header-menu-in: header-menu-in 240ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-header-menu-out: header-menu-out 170ms cubic-bezier(0.4, 0, 1, 1);
-  --animate-header-scrim-in: header-scrim-in 240ms ease-out;
-  --animate-header-scrim-out: header-scrim-out 170ms ease-in;
+
+  --animate-preloader-rise: preloader-rise 760ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* duration here is only a fallback: preloader.js sets it inline from
+     state.pageLoadDuration so the sweep always matches the lift timer */
+  --animate-preloader-bar: preloader-bar 3s cubic-bezier(0.33, 0, 0.15, 1) forwards;
+  --animate-preloader-pulse: preloader-pulse 1.8s ease-in-out infinite;
+  /* backwards fill keeps delayed lines hidden before their turn */
+  --animate-preloader-cycle: preloader-cycle 5s ease-in-out infinite backwards;
 }
 
 @keyframes header-menu-in {
@@ -78,21 +84,56 @@
   }
 }
 
-@keyframes header-scrim-in {
+@keyframes preloader-rise {
   from {
     opacity: 0;
+    transform: translateY(0.6rem);
+    filter: blur(8px);
   }
   to {
     opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
   }
 }
 
-@keyframes header-scrim-out {
+@keyframes preloader-bar {
   from {
-    opacity: 1;
+    transform: scaleX(0);
   }
   to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes preloader-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.85);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* window must match STATUS_LINES count in components/preloader.js so the
+   handoff overlaps instead of stacking two lines */
+@keyframes preloader-cycle {
+  0% {
     opacity: 0;
+    transform: translateY(0.4rem);
+  }
+  5%,
+  17% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  24%,
+  100% {
+    opacity: 0;
+    transform: translateY(-0.4rem);
   }
 }
 
@@ -307,10 +348,30 @@ select::-ms-expand {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-header-menu-in,
-  .animate-header-menu-out,
-  .animate-header-scrim-in,
-  .animate-header-scrim-out {
+  .animate-header-menu-out {
     animation: none;
+  }
+
+  /* keep the loader legible and the sweep instant, drop the looping motion */
+  .animate-preloader-rise,
+  .animate-preloader-bar {
+    animation: none;
+  }
+  .animate-preloader-rise {
+    opacity: 1;
+  }
+  .animate-preloader-bar {
+    transform: scaleX(1);
+  }
+  .animate-preloader-pulse,
+  .animate-preloader-cycle {
+    animation: none;
+  }
+  .animate-preloader-cycle {
+    opacity: 0;
+  }
+  .animate-preloader-cycle:first-child {
+    opacity: 1;
   }
 }
 
