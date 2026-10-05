@@ -56,10 +56,10 @@ export function renderAccountView() {
               </p>
               <div class="pt-2 flex items-center gap-3">
                 <div class="w-12 h-12 rounded-full overflow-hidden border border-[#785748]/30">
-                  <img class="w-full h-full object-cover" alt="Esha Kapoor" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC7cCO7tw2rNN8CuC_1JtxE-HGOPhpDUW5vM_qEtByDvNGDj02GOGJmndYdsJG1sKBVMTo_nRmOYclXaMB4n4xc4_0ls8bFMUKZigk9R7C5tfDF82HskaFl1Hg2hYsCG8y3S9J9EmAA4ebBy1915Y7LtFf_qozYYvDI8vJbCgDkWdxWrd5AbJcjUZsKAG0u_oaLW-gNd3Gvkhgd0ZGFp23jFUlOGXu7NwWRg9qHeLTdwLKquLmmf_v5sA"/>
+                  <img class="w-full h-full object-cover" alt="Esha" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC7cCO7tw2rNN8CuC_1JtxE-HGOPhpDUW5vM_qEtByDvNGDj02GOGJmndYdsJG1sKBVMTo_nRmOYclXaMB4n4xc4_0ls8bFMUKZigk9R7C5tfDF82HskaFl1Hg2hYsCG8y3S9J9EmAA4ebBy1915Y7LtFf_qozYYvDI8vJbCgDkWdxWrd5AbJcjUZsKAG0u_oaLW-gNd3Gvkhgd0ZGFp23jFUlOGXu7NwWRg9qHeLTdwLKquLmmf_v5sA"/>
                 </div>
                 <div>
-                  <span class="font-label-interactive text-[14px] block text-[#1b1c1a] font-semibold">Esha Kapoor</span>
+                  <span class="font-label-interactive text-[14px] block text-[#1b1c1a] font-semibold">Esha</span>
                   <span class="font-body-sm text-[12px] text-[#80756f] block">Master Patissier &amp; Founder</span>
                 </div>
               </div>

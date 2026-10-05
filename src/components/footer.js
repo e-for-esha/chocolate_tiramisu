@@ -49,7 +49,7 @@ export function renderFooter() {
               <button data-nav="gallery" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Visual Journal</button>
               <button data-nav="account" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Private Masterclasses</button>
               <button data-nav="contact" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Contact the Atelier</button>
-              <a href="mailto:atelier@esha-tiramisu.com" class="font-body-sm text-[12px] text-[#80756f] pt-1 hover:text-[#785748]">atelier@esha-tiramisu.com</a>
+              <a href="mailto:projectbyesha@gmail.com" class="font-body-sm text-[12px] text-[#80756f] pt-1 hover:text-[#785748]">projectbyesha@gmail.com</a>
             </div>
           </div>
 

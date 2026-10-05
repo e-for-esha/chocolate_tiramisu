@@ -128,7 +128,7 @@ function attachEventHandlers() {
         '',
         formData.get('message')
       ].join('\n');
-      const mailto = `mailto:atelier@esha-tiramisu.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      const mailto = `mailto:projectbyesha@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
       const result = document.getElementById('contact-form-result');
       const link = document.createElement('a');
 
