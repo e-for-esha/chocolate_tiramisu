@@ -49,7 +49,6 @@ export function renderAccountView() {
               <div class="absolute -right-16 -bottom-16 w-48 h-48 rounded-full bg-[#ffddb8]/20 blur-2xl pointer-events-none"></div>
               <div class="flex items-center justify-between">
                 <span class="font-label-uppercase text-[11px] tracking-widest text-[#4e4540] font-bold">Founder Promise</span>
-                <span class="font-display-hero text-[17px] italic text-[#785748]">by Esha</span>
               </div>
               <p class="font-body-md text-[14px] text-[#1b1c1a] italic leading-relaxed">
                 "Every tiramisu batch is spun at dawn using single-origin Venezuelan cacao, mascarpone sourced directly from Lombardy family dairies, and freshly pulled espresso shots. Your membership guarantees priority allocation before daily reserves close."
@@ -149,7 +148,7 @@ export function renderAccountView() {
                 </div>
 
                 <!-- Form Area -->
-                <form id="auth-form" class="flex flex-col gap-4">
+                <form id="auth-form" class="flex flex-col gap-4" novalidate>
                   ${accountMode === 'signup' ? `
                     <div class="flex flex-col gap-1.5">
                       <label class="font-label-uppercase text-[11px] tracking-wider text-[#1b1c1a] font-semibold" for="fullname">Full Name</label>
@@ -174,7 +173,7 @@ export function renderAccountView() {
                       </button>
                     </div>
                     ${accountMode === 'signup' ? `
-                      <div id="password-guidance" class="password-guidance is-open" aria-hidden="false">
+                      <div id="password-guidance" class="password-guidance" aria-hidden="true">
                         <div class="password-guidance-inner">
                           <div class="password-strength" aria-live="polite">
                             <span id="password-strength-label" class="font-body-sm text-[12px] text-[#4e4540]" data-strength="empty">Password strength</span>

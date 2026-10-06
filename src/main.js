@@ -509,6 +509,7 @@ function attachEventHandlers() {
     const passwordInput = document.getElementById('auth-password');
     const confirmPasswordInput = document.getElementById('auth-confirm-password');
     const confirmPasswordError = document.getElementById('confirm-password-error');
+    const passwordGuidance = document.getElementById('password-guidance');
     const visibilityToggle = document.getElementById('toggle-password-visibility');
     const strengthLabel = document.getElementById('password-strength-label');
     const strengthMeter = document.getElementById('password-strength-meter');
@@ -526,6 +527,15 @@ function attachEventHandlers() {
       const icon = visibilityToggle.querySelector('.material-symbols-outlined');
       if (icon) icon.textContent = isVisible ? 'visibility' : 'visibility_off';
       passwordInput.focus();
+    });
+
+    passwordInput?.addEventListener('focus', () => {
+      passwordGuidance?.classList.add('is-open');
+      passwordGuidance?.setAttribute('aria-hidden', 'false');
+    });
+    passwordInput?.addEventListener('blur', () => {
+      passwordGuidance?.classList.remove('is-open');
+      passwordGuidance?.setAttribute('aria-hidden', 'true');
     });
 
     const updatePasswordValidation = () => {
@@ -593,10 +603,41 @@ function attachEventHandlers() {
     passwordInput?.addEventListener('input', updatePasswordValidation);
     confirmPasswordInput?.addEventListener('input', updatePasswordValidation);
 
+    const clearFieldError = (field) => {
+      field.classList.remove('field-shake');
+      if (field.checkValidity()) {
+        field.classList.remove('is-invalid');
+        field.removeAttribute('aria-invalid');
+      }
+    };
+
+    authForm.querySelectorAll('input').forEach((field) => {
+      field.addEventListener('input', () => clearFieldError(field));
+    });
+
     authForm.addEventListener('submit', (e) => {
       e.preventDefault();
       updatePasswordValidation();
-      if (!authForm.reportValidity()) return;
+
+      const invalidFields = [...authForm.querySelectorAll('input')]
+        .filter((field) => !field.checkValidity());
+
+      if (invalidFields.length) {
+        invalidFields.forEach((field) => {
+          field.classList.remove('field-shake');
+          void field.offsetWidth; // restart the animation
+          field.classList.add('field-shake', 'is-invalid');
+          field.setAttribute('aria-invalid', 'true');
+        });
+        invalidFields[0].focus();
+        return;
+      }
+
+      authForm.querySelectorAll('input.is-invalid').forEach((field) => {
+        field.classList.remove('is-invalid', 'field-shake');
+        field.removeAttribute('aria-invalid');
+      });
+
       const email = document.getElementById('auth-email')?.value || 'patron@atelier-esha.com';
       const name = document.getElementById('auth-fullname')?.value || 'Atelier Connoisseur';
       const city = document.getElementById('auth-city')?.value || 'Milano';
