@@ -1,5 +1,13 @@
+const VALID_PAGES = ['home', 'menu', 'cart', 'checkout', 'account', 'build-box', 'gallery', 'contact'];
+
+// Deep links live in the hash so a reload lands on the page we left.
+export function pageFromLocation() {
+  const page = (window.location.hash || '').replace(/^#\/?/, '');
+  return VALID_PAGES.includes(page) ? page : 'home';
+}
+
 export const state = {
-  activePage: 'home', // 'home' | 'menu' | 'cart' | 'checkout' | 'account' | 'build-box' | 'gallery'
+  activePage: pageFromLocation(), // 'home' | 'menu' | 'cart' | 'checkout' | 'account' | 'build-box' | 'gallery'
   mobileMenuOpen: false,
   mobileMenuClosing: false,
   mobileMenuTimeout: null,
@@ -108,7 +116,11 @@ export function navigateTo(page) {
   const pageChanged = page !== state.activePage;
   state.activePage = page;
   markMobileMenuClosing();
-  if (pageChanged) startPageLoad();
+  if (pageChanged) {
+    const target = `#/${page}`;
+    if (window.location.hash !== target) window.location.hash = target;
+    startPageLoad();
+  }
   window.scrollTo({ top: 0, behavior: 'smooth' });
   notify();
 }

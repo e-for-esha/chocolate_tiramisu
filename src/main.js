@@ -13,6 +13,7 @@ import {
   toggleMobileMenu,
   closeMobileMenu,
   startPageLoad,
+  pageFromLocation,
   FIRST_LOAD_MS,
   showToast
 } from './state.js';
@@ -829,6 +830,12 @@ window.addEventListener('resize', () => {
   }
 });
 
+
+// Keep the URL hash in sync so a reload restores the current page
+window.addEventListener('hashchange', () => {
+  const page = pageFromLocation();
+  if (page !== state.activePage) navigateTo(page);
+});
 
 // Subscribe to state updates
 subscribe(() => {
