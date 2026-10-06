@@ -264,6 +264,11 @@
 }
 
 /* Invalid field feedback — replaces the native validation bubbles */
+.field-error {
+  color: #b91c1c;
+  animation: password-fade-in 160ms ease;
+}
+
 input.is-invalid,
 input.is-invalid:focus {
   border-color: #b91c1c;
@@ -323,6 +328,10 @@ input.field-shake {
   }
 
   input.field-shake {
+    animation: none;
+  }
+
+  .field-error {
     animation: none;
   }
 }

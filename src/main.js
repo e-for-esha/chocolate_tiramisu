@@ -508,7 +508,6 @@ function attachEventHandlers() {
   if (authForm) {
     const passwordInput = document.getElementById('auth-password');
     const confirmPasswordInput = document.getElementById('auth-confirm-password');
-    const confirmPasswordError = document.getElementById('confirm-password-error');
     const passwordGuidance = document.getElementById('password-guidance');
     const visibilityToggle = document.getElementById('toggle-password-visibility');
     const strengthLabel = document.getElementById('password-strength-label');
@@ -586,57 +585,97 @@ function attachEventHandlers() {
       });
 
       passwordInput.setCustomValidity(password && !isStrong
-        ? 'Use at least 8 characters, including uppercase and lowercase letters, a number, and a symbol.'
+        ? 'Password does not meet all requirements.'
         : '');
       const passwordsMatch = password === confirmPasswordInput.value;
       confirmPasswordInput.setCustomValidity(confirmPasswordInput.value && !passwordsMatch
         ? 'Passwords do not match.'
         : '');
-      if (confirmPasswordError) {
-        confirmPasswordError.textContent = confirmPasswordInput.value && !passwordsMatch
-          ? 'Passwords do not match.'
-          : '';
-        confirmPasswordError.classList.toggle('hidden', !confirmPasswordInput.value || passwordsMatch);
-      }
     };
 
     passwordInput?.addEventListener('input', updatePasswordValidation);
     confirmPasswordInput?.addEventListener('input', updatePasswordValidation);
 
-    const clearFieldError = (field) => {
-      field.classList.remove('field-shake');
-      if (field.checkValidity()) {
-        field.classList.remove('is-invalid');
+    const CONFIRM_CHECK_DELAY = 400;
+    let confirmCheckTimer;
+
+    const scheduleConfirmMatchCheck = () => {
+      if (!passwordInput || !confirmPasswordInput) return;
+      clearTimeout(confirmCheckTimer);
+      confirmCheckTimer = setTimeout(() => {
+        if (!confirmPasswordInput.value) return;
+        const mismatch = confirmPasswordInput.value !== passwordInput.value;
+        setFieldError(confirmPasswordInput, mismatch ? 'Passwords do not match.' : '');
+      }, CONFIRM_CHECK_DELAY);
+    };
+
+    passwordInput?.addEventListener('input', scheduleConfirmMatchCheck);
+    confirmPasswordInput?.addEventListener('input', scheduleConfirmMatchCheck);
+
+    const getFieldError = (field) => {
+      if (field.validity.valueMissing) return 'This field is required.';
+      if (field.validity.customError) return field.validationMessage;
+      if (field.validity.typeMismatch) return 'Enter a valid email address.';
+      if (field.validity.tooShort) return `Use at least ${field.minLength} characters.`;
+      return field.validationMessage || 'Please check this field.';
+    };
+
+    const setFieldError = (field, message) => {
+      const errorEl = document.getElementById(`${field.id}-error`);
+      field.classList.toggle('is-invalid', !!message);
+      if (message) {
+        field.setAttribute('aria-invalid', 'true');
+      } else {
         field.removeAttribute('aria-invalid');
+      }
+      if (errorEl) {
+        errorEl.textContent = message;
+        errorEl.classList.toggle('hidden', !message);
       }
     };
 
+    // refresh a field's label only after it has already failed once
+    const syncFieldError = (field) => {
+      field.classList.remove('field-shake');
+      if (!field.classList.contains('is-invalid')) return;
+      setFieldError(field, field.checkValidity() ? '' : getFieldError(field));
+    };
+
     authForm.querySelectorAll('input').forEach((field) => {
-      field.addEventListener('input', () => clearFieldError(field));
+      field.addEventListener('input', () => syncFieldError(field));
     });
 
     authForm.addEventListener('submit', (e) => {
       e.preventDefault();
       updatePasswordValidation();
 
+      const confirmMismatch = !!(confirmPasswordInput && passwordInput
+        && confirmPasswordInput.value
+        && confirmPasswordInput.value !== passwordInput.value);
+
+      if (confirmMismatch) confirmPasswordInput.setCustomValidity('Passwords do not match.');
+
       const invalidFields = [...authForm.querySelectorAll('input')]
         .filter((field) => !field.checkValidity());
+
+      if (confirmMismatch && !invalidFields.includes(confirmPasswordInput)) {
+        invalidFields.push(confirmPasswordInput);
+      }
 
       if (invalidFields.length) {
         invalidFields.forEach((field) => {
           field.classList.remove('field-shake');
           void field.offsetWidth; // restart the animation
-          field.classList.add('field-shake', 'is-invalid');
-          field.setAttribute('aria-invalid', 'true');
+          field.classList.add('field-shake');
+          setFieldError(field, field === confirmPasswordInput && confirmMismatch
+            ? 'Passwords do not match.'
+            : getFieldError(field));
         });
         invalidFields[0].focus();
         return;
       }
 
-      authForm.querySelectorAll('input.is-invalid').forEach((field) => {
-        field.classList.remove('is-invalid', 'field-shake');
-        field.removeAttribute('aria-invalid');
-      });
+      authForm.querySelectorAll('input.is-invalid').forEach((field) => setFieldError(field, ''));
 
       const email = document.getElementById('auth-email')?.value || 'patron@atelier-esha.com';
       const name = document.getElementById('auth-fullname')?.value || 'Atelier Connoisseur';
