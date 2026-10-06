@@ -148,13 +148,6 @@ export function renderAccountView() {
                   <button id="auth-tab-signup" class="flex-1 py-2 px-4 rounded-md font-label-interactive text-[13px] transition-all ${accountMode === 'signup' ? 'bg-[#ffffff] text-[#1b1c1a] shadow-xs font-semibold' : 'text-[#4e4540] hover:text-[#1b1c1a]'}">Create Account</button>
                 </div>
 
-
-                <div class="flex items-center gap-4 text-[#80756f]">
-                  <div class="flex-1 h-[1px] bg-[#d1c4bd]/40"></div>
-                  <span class="font-body-sm text-[11px] uppercase tracking-widest text-[#80756f]">or via atelier credentials</span>
-                  <div class="flex-1 h-[1px] bg-[#d1c4bd]/40"></div>
-                </div>
-
                 <!-- Form Area -->
                 <form id="auth-form" class="flex flex-col gap-4">
                   ${accountMode === 'signup' ? `
@@ -171,10 +164,43 @@ export function renderAccountView() {
 
                   <div class="flex flex-col gap-1.5">
                     <div class="flex items-center justify-between">
-                      <label class="font-label-uppercase text-[11px] tracking-wider text-[#1b1c1a] font-semibold" for="password">Password</label>
+                      <label class="font-label-uppercase text-[11px] tracking-wider text-[#1b1c1a] font-semibold" for="auth-password">Password</label>
                       <a href="#" class="font-body-sm text-[12px] text-[#785748] hover:text-[#1b1c1a] transition-colors" onclick="alert('Password reset instructions dispatched to your email.')">Forgot password?</a>
                     </div>
-                    <input id="auth-password" class="bg-white border border-[#d1c4bd] px-4 py-2.5 rounded-lg font-body-md text-[14px] text-[#1b1c1a] outline-none focus:border-[#1b1c1a]" placeholder="••••••••••••" type="password" required/>
+                    <div class="relative">
+                      <input id="auth-password" class="w-full bg-white border border-[#d1c4bd] px-4 pr-12 py-2.5 rounded-lg font-body-md text-[14px] text-[#1b1c1a] outline-none focus:border-[#1b1c1a]" placeholder="••••••••••••" type="password" autocomplete="${accountMode === 'signup' ? 'new-password' : 'current-password'}" ${accountMode === 'signup' ? 'minlength="8" aria-describedby="password-guidance"' : ''} required/>
+                      <button id="toggle-password-visibility" class="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded text-[#80756f] transition-colors hover:text-[#1b1c1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#785748]" type="button" aria-label="Show password" aria-pressed="false" aria-controls="auth-password">
+                        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">visibility</span>
+                      </button>
+                    </div>
+                    ${accountMode === 'signup' ? `
+                      <div id="password-guidance" class="password-guidance is-open" aria-hidden="false">
+                        <div class="password-guidance-inner">
+                          <div class="password-strength" aria-live="polite">
+                            <span id="password-strength-label" class="font-body-sm text-[12px] text-[#4e4540]" data-strength="empty">Password strength</span>
+                            <div id="password-strength-meter" class="password-strength-meter" role="meter" aria-label="Password strength" aria-valuemin="0" aria-valuemax="4" aria-valuenow="0">
+                              <span id="password-strength-fill" class="password-strength-fill"></span>
+                            </div>
+                          </div>
+                          <ul id="password-requirements" class="password-requirements font-body-sm text-[12px]">
+                            <li data-password-rule="length" class="password-requirement"><span data-password-rule-icon aria-hidden="true">–</span><span>8+ characters</span></li>
+                            <li data-password-rule="lowercase" class="password-requirement"><span data-password-rule-icon aria-hidden="true">–</span><span>Lowercase</span></li>
+                            <li data-password-rule="uppercase" class="password-requirement"><span data-password-rule-icon aria-hidden="true">–</span><span>Uppercase</span></li>
+                            <li data-password-rule="number" class="password-requirement"><span data-password-rule-icon aria-hidden="true">–</span><span>Number</span></li>
+                            <li data-password-rule="symbol" class="password-requirement"><span data-password-rule-icon aria-hidden="true">–</span><span>Symbol</span></li>
+                          </ul>
+                          <p id="password-all-met" class="password-all-met" hidden>
+                            <span class="password-all-met-icon" aria-hidden="true">✓</span>
+                            <span>All requirements met</span>
+                          </p>
+                        </div>
+                      </div>
+                      <div class="mt-2 flex flex-col gap-1.5">
+                        <label class="font-label-uppercase text-[11px] tracking-wider text-[#1b1c1a] font-semibold" for="auth-confirm-password">Confirm Password</label>
+                        <input id="auth-confirm-password" class="bg-white border border-[#d1c4bd] px-4 py-2.5 rounded-lg font-body-md text-[14px] text-[#1b1c1a] outline-none focus:border-[#1b1c1a]" placeholder="Re-enter your password" type="password" autocomplete="new-password" required aria-describedby="confirm-password-error"/>
+                        <p id="confirm-password-error" class="hidden font-body-sm text-[12px] text-red-700" role="alert"></p>
+                      </div>
+                    ` : ''}
                   </div>
 
                   ${accountMode === 'signup' ? `

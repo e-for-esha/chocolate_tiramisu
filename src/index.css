@@ -137,6 +137,153 @@
   }
 }
 
+.password-guidance {
+  display: grid;
+  grid-template-rows: 0fr;
+  margin-block: -0.375rem;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-0.25rem);
+  transition: grid-template-rows 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 160ms ease,
+    transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.password-guidance.is-open {
+  grid-template-rows: 1fr;
+  margin-block: 0;
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateY(0);
+}
+
+.password-guidance-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Password strength meter */
+.password-strength {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.password-strength-label[data-strength="strong"] {
+  color: #785748;
+}
+
+.password-strength-meter {
+  width: 100%;
+  height: 3px;
+  background-color: #eae8e5;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.password-strength-fill {
+  display: block;
+  height: 100%;
+  width: 0;
+  background-color: #785748;
+  border-radius: 999px;
+  transition: width 200ms ease;
+}
+
+/* Password requirements: compact two-column checklist */
+.password-requirements {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1rem;
+  row-gap: 0.5rem;
+  list-style: none;
+  margin: 0.875rem 0 0;
+  padding: 0;
+  max-height: 8rem;
+  opacity: 1;
+  overflow: hidden;
+  transition: max-height 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    margin 220ms cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 160ms ease;
+}
+
+.password-requirements.is-complete {
+  max-height: 0;
+  margin-top: 0;
+  opacity: 0;
+}
+
+.password-requirement {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  line-height: 18px;
+  color: #80756f;
+}
+
+.password-requirement [data-password-rule-icon] {
+  flex: none;
+  width: 0.875rem;
+  text-align: center;
+  color: #b8afa8;
+}
+
+.password-requirement.is-valid {
+  color: #4e4540;
+}
+
+.password-requirement.is-valid [data-password-rule-icon] {
+  color: #785748;
+}
+
+/* Shown once every requirement passes, replaces the checklist */
+.password-all-met {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.875rem 0 0;
+  line-height: 18px;
+  color: #4e4540;
+}
+
+.password-all-met[hidden] {
+  display: none;
+}
+
+.password-all-met:not([hidden]) {
+  animation: password-fade-in 160ms ease;
+}
+
+.password-all-met-icon {
+  flex: none;
+  width: 0.875rem;
+  text-align: center;
+  color: #785748;
+}
+
+@keyframes password-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .password-guidance,
+  .password-strength-fill,
+  .password-requirements {
+    transition: none;
+  }
+
+  .password-all-met:not([hidden]) {
+    animation: none;
+  }
+}
+
 @layer base {
   html, body {
     margin: 0;

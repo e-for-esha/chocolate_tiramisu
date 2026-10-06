@@ -506,8 +506,97 @@ function attachEventHandlers() {
   // Auth form submit
   const authForm = document.getElementById('auth-form');
   if (authForm) {
+    const passwordInput = document.getElementById('auth-password');
+    const confirmPasswordInput = document.getElementById('auth-confirm-password');
+    const confirmPasswordError = document.getElementById('confirm-password-error');
+    const visibilityToggle = document.getElementById('toggle-password-visibility');
+    const strengthLabel = document.getElementById('password-strength-label');
+    const strengthMeter = document.getElementById('password-strength-meter');
+    const strengthFill = document.getElementById('password-strength-fill');
+    const passwordRequirements = document.getElementById('password-requirements');
+    const passwordAllMet = document.getElementById('password-all-met');
+
+    visibilityToggle?.addEventListener('mousedown', (event) => event.preventDefault());
+    visibilityToggle?.addEventListener('click', () => {
+      if (!passwordInput) return;
+      const isVisible = passwordInput.type === 'text';
+      passwordInput.type = isVisible ? 'password' : 'text';
+      visibilityToggle.setAttribute('aria-label', isVisible ? 'Show password' : 'Hide password');
+      visibilityToggle.setAttribute('aria-pressed', String(!isVisible));
+      const icon = visibilityToggle.querySelector('.material-symbols-outlined');
+      if (icon) icon.textContent = isVisible ? 'visibility' : 'visibility_off';
+      passwordInput.focus();
+    });
+
+    const updatePasswordValidation = () => {
+      if (!passwordInput || !confirmPasswordInput) return;
+
+      const password = passwordInput.value;
+      const rules = {
+        length: password.length >= 8,
+        lowercase: /[a-z]/.test(password),
+        uppercase: /[A-Z]/.test(password),
+        number: /\d/.test(password),
+        symbol: /[^A-Za-z0-9]/.test(password)
+      };
+      const isStrong = Object.values(rules).every(Boolean);
+      const strength = Object.values(rules).filter(Boolean).length;
+      const strengthLevels = [
+        { label: 'Password strength', level: 'empty' },
+        { label: 'Weak', level: 'weak' },
+        { label: 'Fair', level: 'fair' },
+        { label: 'Fair', level: 'fair' },
+        { label: 'Good', level: 'good' },
+        { label: 'Strong', level: 'strong' }
+      ];
+      const currentStrength = strengthLevels[strength];
+
+      if (strengthLabel) {
+        strengthLabel.textContent = currentStrength.label;
+        strengthLabel.dataset.strength = currentStrength.level;
+      }
+      if (strengthFill) {
+        strengthFill.style.width = `${strength * 20}%`;
+        strengthFill.dataset.strength = currentStrength.level;
+      }
+      if (strengthMeter) {
+        strengthMeter.setAttribute('aria-valuenow', String(strength));
+        strengthMeter.setAttribute('aria-valuetext', currentStrength.label);
+      }
+      passwordRequirements?.classList.toggle('is-complete', isStrong);
+      if (passwordAllMet) passwordAllMet.hidden = !isStrong;
+
+      Object.entries(rules).forEach(([rule, passes]) => {
+        const item = authForm.querySelector(`[data-password-rule="${rule}"]`);
+        if (!item) return;
+        item.classList.toggle('is-valid', passes);
+        item.dataset.valid = String(passes);
+        const icon = item.querySelector('[data-password-rule-icon]');
+        if (icon) icon.textContent = passes ? '✓' : '–';
+      });
+
+      passwordInput.setCustomValidity(password && !isStrong
+        ? 'Use at least 8 characters, including uppercase and lowercase letters, a number, and a symbol.'
+        : '');
+      const passwordsMatch = password === confirmPasswordInput.value;
+      confirmPasswordInput.setCustomValidity(confirmPasswordInput.value && !passwordsMatch
+        ? 'Passwords do not match.'
+        : '');
+      if (confirmPasswordError) {
+        confirmPasswordError.textContent = confirmPasswordInput.value && !passwordsMatch
+          ? 'Passwords do not match.'
+          : '';
+        confirmPasswordError.classList.toggle('hidden', !confirmPasswordInput.value || passwordsMatch);
+      }
+    };
+
+    passwordInput?.addEventListener('input', updatePasswordValidation);
+    confirmPasswordInput?.addEventListener('input', updatePasswordValidation);
+
     authForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      updatePasswordValidation();
+      if (!authForm.reportValidity()) return;
       const email = document.getElementById('auth-email')?.value || 'patron@atelier-esha.com';
       const name = document.getElementById('auth-fullname')?.value || 'Atelier Connoisseur';
       const city = document.getElementById('auth-city')?.value || 'Milano';
