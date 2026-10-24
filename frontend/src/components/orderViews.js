@@ -94,7 +94,7 @@ export function renderOrderDetails(order) {
 }
 
 // Compact collapsible row used in the order history list
-export function renderOrderRow(order) {
+export function renderOrderRow(order, { canCancel = false } = {}) {
   return `
     <details class="group rounded-lg border border-[#eae8e5] bg-white">
       <summary class="flex cursor-pointer list-none items-center justify-between gap-3 p-4">
@@ -111,6 +111,9 @@ export function renderOrderRow(order) {
       <div class="flex flex-col gap-4 border-t border-[#eae8e5] p-4">
         ${renderOrderTimeline(order)}
         ${renderOrderDetails(order)}
+        ${canCancel && ['placed', 'confirmed'].includes(order.status) ? `
+          <button data-cancel-order="${order.number}" class="self-start rounded border border-[#ba1a1a] px-3 py-1.5 font-label-interactive text-[12px] text-[#ba1a1a] hover:bg-[#ffdad6]">Cancel order</button>
+        ` : ''}
       </div>
     </details>
   `;

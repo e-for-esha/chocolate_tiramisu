@@ -1,4 +1,3 @@
-import { loadUser, saveUser } from './store/session.js';
 import { api, query } from './api.js';
 
 const VALID_PAGES = ['home', 'menu', 'cart', 'checkout', 'account', 'build-box', 'gallery', 'contact', 'track',
@@ -6,8 +5,14 @@ const VALID_PAGES = ['home', 'menu', 'cart', 'checkout', 'account', 'build-box',
 
 // Deep links live in the hash so a reload lands on the page we left.
 export function pageFromLocation() {
-  const page = (window.location.hash || '').replace(/^#\/?/, '');
+  const page = (window.location.hash || '').replace(/^#\/?/, '').split('?')[0];
   return VALID_PAGES.includes(page) ? page : 'home';
+}
+
+// Query parameters after the page in the hash, e.g. #/account?reset=TOKEN
+export function hashParams() {
+  const query = (window.location.hash || '').split('?')[1] || '';
+  return new URLSearchParams(query);
 }
 
 export const state = {
@@ -25,7 +30,8 @@ export const state = {
   giftNote: '',
   giftNoteDirty: false, // typed but not yet saved
   ribbonColor: '#241913',
-  user: loadUser(), // { name, email, city, phone, address }
+  user: null, // from /api/auth/me: { id, name, email, role, phone, city, address }
+  myOrders: [],
   freeShippingThresholdBdt: 3500,
   freeShippingThresholdUsd: 85,
   toastMessage: null,
@@ -127,11 +133,6 @@ export function navigateTo(page) {
   notify();
 }
 
-export function setUser(user) {
-  state.user = user;
-  saveUser(user);
-}
-
 export function showToast(msg) {
   state.toastMessage = msg;
   if (state.toastTimeout) clearTimeout(state.toastTimeout);
@@ -140,19 +141,6 @@ export function showToast(msg) {
     state.toastMessage = null;
     notify();
   }, 3200);
-}
-
-// Wishlist entries are product snapshots so the panel can render without a lookup
-export function toggleWishlist(product) {
-  const index = state.wishlist.findIndex(p => p.id === product.id);
-  if (index > -1) {
-    state.wishlist.splice(index, 1);
-    showToast('Removed from atelier wishlist');
-  } else {
-    state.wishlist.push(product);
-    showToast('Saved to your private atelier wishlist');
-  }
-  notify();
 }
 
 // --- Tray (cart) — the API owns lines, prices and totals ---------------------

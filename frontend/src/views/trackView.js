@@ -1,21 +1,25 @@
 import { escapeHtml } from '../utils.js';
-import { findOrder } from '../store/orders.js';
+import { trackOrder } from '../store/account.js';
 import { renderOrderTimeline, renderOrderDetails } from '../components/orderViews.js';
 
-// Last lookup: form values plus the order found (or a not-found flag)
-export let trackLookup = { number: '', email: '', order: null, notFound: false };
+// Last lookup: form values plus the order found (or the reason it wasn't)
+export let trackLookup = { number: '', email: '', order: null, error: '' };
 
-export function setTrackLookup(number, email) {
-  const order = findOrder(number, email);
-  trackLookup = { number, email, order, notFound: !order };
+export async function setTrackLookup(number, email) {
+  trackLookup = { number, email, order: null, error: '' };
+  try {
+    trackLookup.order = await trackOrder(number, email);
+  } catch (err) {
+    trackLookup.error = err.message;
+  }
 }
 
 export function prefillTrackLookup(number, email) {
-  trackLookup = { number, email, order: findOrder(number, email), notFound: false };
+  return setTrackLookup(number, email);
 }
 
 export function renderTrackView() {
-  const { number, email, order, notFound } = trackLookup;
+  const { number, email, order, error } = trackLookup;
   const inputClass = 'bg-white border border-[#d1c4bd] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px] focus:border-[#1b1c1a]';
 
   return `
@@ -41,9 +45,9 @@ export function renderTrackView() {
           <button type="submit" class="md:mt-[26px] rounded bg-[#000000] px-6 py-3 font-label-interactive text-[13px] uppercase tracking-wider text-white hover:bg-[#785748]">Track</button>
         </form>
 
-        ${notFound ? `
+        ${error ? `
           <div class="rounded-xl border border-[#eae8e5] bg-white p-5 font-body-md text-[14px] text-[#4e4540]" role="status">
-            We couldn't find an order with that number and email. Check both and try again.
+            ${escapeHtml(error)}
           </div>
         ` : ''}
 

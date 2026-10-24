@@ -43,7 +43,7 @@ One commit per finished task.
 - [x] 3.2 Catalog, featured items and box options from the API
 - [x] 3.3 Cart, vouchers and totals from the API
 - [x] 3.4 Checkout, zones, slots, order creation and bKash simulation
-- [ ] 3.5 Auth, account, wishlist, order history and tracking
+- [x] 3.5 Auth, account, wishlist, order history and tracking
 - [ ] 3.6 Contact form posts to the API
 - [ ] 3.7 Admin console wired to the admin API
 - [ ] 3.8 Final pass: README, demo accounts, seed reset command

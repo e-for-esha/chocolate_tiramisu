@@ -1,7 +1,6 @@
 import { state } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
 import { escapeHtml } from '../utils.js';
-import { ordersForEmail } from '../store/orders.js';
 import { renderOrderTimeline, renderOrderRow, isActiveOrder } from '../components/orderViews.js';
 import { BD_PHONE_PATTERN } from '../data/delivery.js';
 import { delivery } from '../store/delivery.js';
@@ -26,8 +25,20 @@ export function setAccountMode(mode) {
 
 // Email the (simulated) reset link was sent to; shows the confirmation panel
 export let resetLinkSentTo = '';
-export function setResetLinkSentTo(email) {
+// Token from the reset link (or, in demo mode, handed back by the API)
+export let resetToken = '';
+export function setResetLinkSentTo(email, demoToken = '') {
   resetLinkSentTo = email;
+  resetToken = demoToken;
+}
+export function setResetToken(token) {
+  resetToken = token;
+}
+
+// Email to put back in the sign-in form, e.g. after a password reset
+export let prefillEmail = '';
+export function setPrefillEmail(email) {
+  prefillEmail = email;
 }
 
 // Email whose password is being reset (carried from the reset link)
@@ -95,7 +106,7 @@ export function renderAccountView() {
   const isNewPassword = accountMode === 'signup' || accountMode === 'reset';
   const user = state.user || {};
   const address = user.address || {};
-  const orders = isMember ? ordersForEmail(user.email) : [];
+  const orders = isMember ? state.myOrders : [];
   const activeOrder = orders.find(isActiveOrder);
 
   return `
@@ -202,7 +213,7 @@ export function renderAccountView() {
                 <!-- Order history -->
                 <div class="flex flex-col gap-3">
                   <span class="font-label-uppercase text-[11px] tracking-widest text-[#1b1c1a] font-bold uppercase">Order History</span>
-                  ${orders.length ? orders.map(renderOrderRow).join('') : `
+                  ${orders.length ? orders.map(order => renderOrderRow(order, { canCancel: true })).join('') : `
                     <p class="font-body-sm text-[13px] text-[#80756f]">Orders you place with ${escapeHtml(state.user.email)} will appear here.</p>
                   `}
                 </div>
@@ -253,8 +264,10 @@ export function renderAccountView() {
                   <div class="flex flex-col gap-3 rounded-lg border border-[#d1c4bd] bg-white p-5">
                     <span class="material-symbols-outlined text-[28px] text-[#785748]">mark_email_read</span>
                     <p class="font-body-md text-[14px] text-[#1b1c1a]">If an account exists for <strong>${escapeHtml(resetLinkSentTo)}</strong>, a reset link is on its way. It expires in 60 minutes.</p>
-                    <p class="font-body-sm text-[12px] text-[#80756f]">Demo: emails are simulated, so open the link here.</p>
-                    <button type="button" id="auth-open-reset-link" class="self-start rounded bg-[#000000] px-4 py-2 font-label-interactive text-[13px] text-white hover:bg-[#785748]">Open reset link</button>
+                    ${resetToken ? `
+                      <p class="font-body-sm text-[12px] text-[#80756f]">Demo: emails are simulated, so open the link here. It is also listed in the admin Outbox.</p>
+                      <button type="button" id="auth-open-reset-link" class="self-start rounded bg-[#000000] px-4 py-2 font-label-interactive text-[13px] text-white hover:bg-[#785748]">Open reset link</button>
+                    ` : ''}
                   </div>
                 ` : `
                 <form id="auth-form" class="flex flex-col gap-4" novalidate>
@@ -269,7 +282,7 @@ export function renderAccountView() {
                   ${accountMode !== 'reset' ? `
                   <div class="flex flex-col gap-1.5">
                     <label class="font-label-uppercase text-[11px] tracking-wider text-[#1b1c1a] font-semibold" for="auth-email">Email Address</label>
-                    <input id="auth-email" class="bg-white border border-[#d1c4bd] px-4 py-2.5 rounded-lg font-body-md text-[14px] text-[#1b1c1a] outline-none focus:border-[#1b1c1a]" placeholder="patron@atelier-esha.com" type="email" required aria-describedby="auth-email-error"/>
+                    <input id="auth-email" class="bg-white border border-[#d1c4bd] px-4 py-2.5 rounded-lg font-body-md text-[14px] text-[#1b1c1a] outline-none focus:border-[#1b1c1a]" value="${escapeHtml(prefillEmail)}" placeholder="you@example.com" type="email" required aria-describedby="auth-email-error"/>
                     <p id="auth-email-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
                   </div>
                   ` : ''}

@@ -9,7 +9,6 @@ import {
   removeCartItem, 
   applyCoupon, 
   removeCoupon, 
-  toggleWishlist,
   toggleMobileMenu,
   closeMobileMenu,
   startPageLoad,
@@ -19,7 +18,7 @@ import {
   saveGift,
   setCartZone,
   loadCart,
-  setUser
+  hashParams
 } from './state.js';
 import { cachedProduct, fetchProduct, loadFeatured, loadBoxOptions } from './store/catalog.js';
 import { renderHeader } from './components/header.js';
@@ -42,9 +41,23 @@ import {
   resetLinkSentTo,
   setResetLinkSentTo,
   setResetEmail,
-  selectedCity
+  selectedCity,
+  resetToken,
+  setResetToken,
+  setPrefillEmail
 } from './views/accountView.js';
-import { loadUser } from './store/session.js';
+import {
+  loadSession,
+  signIn,
+  signUp,
+  signOut,
+  requestPasswordReset,
+  resetPassword,
+  updateProfile,
+  cancelOrder,
+  loadMyOrders,
+  toggleWishlist
+} from './store/account.js';
 import { 
   renderBuildBoxView, 
   boxConfig, 
@@ -74,8 +87,6 @@ import { api } from './api.js';
 import { getFieldError, setFieldError, syncFieldError, shakeField, validateFields } from './formValidation.js';
 
 const root = document.getElementById('root');
-
-const LOCAL_ADMIN_EMAIL = 'admin@esha.local';
 
 const CHECKOUT_FIELD_IDS = {
   email: 'checkout-email',
@@ -118,8 +129,63 @@ function showOrderConfirmed(order) {
   state.giftNote = '';
   state.giftNoteDirty = false;
   loadCart();
+loadSession();
+// Arriving from a (simulated) reset email: #/account?reset=TOKEN
+const linkToken = hashParams().get('reset');
+if (linkToken) {
+  setResetToken(linkToken);
+  setAccountMode('reset');
+}
 loadDeliveryOptions().then(renderApp).catch(err => showToast(err.message));
   renderApp();
+}
+
+const AUTH_FIELD_IDS = {
+  name: 'auth-fullname',
+  email: 'auth-email',
+  password: 'auth-password'
+};
+
+const PROFILE_FIELD_IDS = {
+  name: 'profile-name',
+  phone: 'profile-phone',
+  city: 'profile-city',
+  'address.recipientName': 'address-recipient',
+  'address.street': 'address-street',
+  'address.instructions': 'address-instructions'
+};
+
+// Sign in, sign up, request a reset link, or set a new password, depending on the auth card's mode
+async function submitAuthForm() {
+  const value = id => document.getElementById(id)?.value.trim() || '';
+  try {
+    if (accountMode === 'forgot') {
+      const email = value('auth-email');
+      const result = await requestPasswordReset(email);
+      setResetLinkSentTo(email, result.demoResetToken);
+    } else if (accountMode === 'reset') {
+      const { email } = await resetPassword(resetToken, document.getElementById('auth-password').value);
+      setAccountMode('signin');
+      setPrefillEmail(email);
+      history.replaceState(null, '', '#/account');
+      showToast('Password updated. Please sign in with your new password.');
+    } else if (accountMode === 'signup') {
+      const user = await signUp({
+        name: value('auth-fullname'),
+        email: value('auth-email'),
+        password: document.getElementById('auth-password').value,
+        city: selectedCity
+      });
+      showToast(`Welcome to the Atelier, ${user.name}!`);
+    } else {
+      const user = await signIn(value('auth-email'), document.getElementById('auth-password').value);
+      showToast(`Welcome back, ${user.name}!`);
+    }
+    renderApp();
+  } catch (err) {
+    showToast(err.message);
+    showFieldErrors(err.fields, AUTH_FIELD_IDS);
+  }
 }
 
 let placingOrder = false;
@@ -612,9 +678,10 @@ function attachEventHandlers() {
       const { orderId, email } = orderSuccessModal;
       setOrderSuccessModal(null);
       if (state.user) {
+        loadMyOrders().then(renderApp);
         navigateTo('account');
       } else {
-        prefillTrackLookup(orderId, email);
+        prefillTrackLookup(orderId, email).then(renderApp);
         navigateTo('track');
       }
     });
@@ -800,29 +867,7 @@ function attachEventHandlers() {
       }
 
       authForm.querySelectorAll('input.is-invalid').forEach((field) => setFieldError(field, ''));
-
-      if (accountMode === 'forgot') {
-        setResetLinkSentTo(document.getElementById('auth-email').value.trim());
-        renderApp();
-        return;
-      }
-      if (accountMode === 'reset') {
-        setAccountMode('signin');
-        showToast('Password updated. Please sign in with your new password.');
-        renderApp();
-        return;
-      }
-
-      // Local stand-in until the backend authenticates (Phase 3)
-      const email = document.getElementById('auth-email').value.trim();
-      const fullName = document.getElementById('auth-fullname')?.value.trim();
-      const known = loadUser();
-      const name = fullName || (known?.email === email ? known.name : email.split('@')[0]);
-      // Local demo admin until the backend has real roles
-      const role = email.toLowerCase() === LOCAL_ADMIN_EMAIL ? 'admin' : 'customer';
-      setUser(known?.email === email && !fullName ? known : { name, email, city: selectedCity, phone: '', address: {}, role });
-      showToast(`Welcome to the Atelier, ${name}!`);
-      renderApp();
+      submitAuthForm();
     });
   }
 
@@ -837,8 +882,7 @@ function attachEventHandlers() {
       setTrackLookup(
         document.getElementById('track-number').value.trim().toUpperCase(),
         document.getElementById('track-email').value.trim()
-      );
-      renderApp();
+      ).then(renderApp);
     });
   }
 
@@ -892,36 +936,51 @@ function attachEventHandlers() {
       profilePhone.value = normalizePhone(profilePhone.value);
     });
 
-    profileForm.addEventListener('submit', (e) => {
+    profileForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       profilePhone.value = normalizePhone(profilePhone.value);
       if (!validateFields(profileFields)) return;
       const value = id => document.getElementById(id).value.trim();
-      setUser({
-        ...state.user,
-        name: value('profile-name'),
-        phone: value('profile-phone'),
-        city: value('profile-city'),
-        address: {
-          recipientName: value('address-recipient'),
-          zoneId: value('address-zone'),
-          windowId: value('address-window'),
-          street: value('address-street'),
-          instructions: value('address-instructions')
-        }
-      });
-      showToast('Your details have been saved');
-      renderApp();
+      try {
+        await updateProfile({
+          name: value('profile-name'),
+          phone: value('profile-phone'),
+          city: value('profile-city'),
+          address: {
+            recipientName: value('address-recipient'),
+            zoneId: value('address-zone'),
+            windowId: value('address-window'),
+            street: value('address-street'),
+            instructions: value('address-instructions')
+          }
+        });
+        showToast('Your details have been saved');
+      } catch (err) {
+        showToast(err.message);
+        showFieldErrors(err.fields, PROFILE_FIELD_IDS);
+      }
     });
   }
+
+  // Customer cancels an order before production
+  document.querySelectorAll('[data-cancel-order]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const number = btn.getAttribute('data-cancel-order');
+      try {
+        await cancelOrder(number);
+        showToast(`Order ${number} cancelled`);
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+  });
 
   // Sign out button
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
-      setUser(null);
+    logoutBtn.addEventListener('click', async () => {
+      await signOut();
       showToast('Signed out of Atelier Vault');
-      renderApp();
     });
   }
 

@@ -1,4 +1,4 @@
-import { state, toggleWishlist, addToCart, navigateTo } from '../state.js';
+import { state } from '../state.js';
 import { formatProductPrice } from '../utils.js';
 
 export let wishlistModalOpen = false;
