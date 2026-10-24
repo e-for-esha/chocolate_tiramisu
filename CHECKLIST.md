@@ -20,7 +20,7 @@ One commit per finished task.
 - [x] 1.6 Account: order history + tracking timeline from real orders (no hard-coded order), profile and saved address editing
 - [x] 1.7 Guest order tracking page (`#/track`), linked from the footer "Order Tracking"
 - [x] 1.8 Content pages for dead footer links: Privacy, Terms, Allergen Guide, Corporate Gifting, Masterclasses
-- [ ] 1.9 Admin console (`#/admin`): products, vouchers, zones and slots, orders and status changes
+- [x] 1.9 Admin console (`#/admin`): products, vouchers, zones and slots, orders and status changes
 - [ ] 1.10 Accessibility: respect `prefers-reduced-motion` (loading curtain, shake, confetti); remove unused EUR state; remove the Google sign-in button
 
 ## Phase 2 — Backend (Flask + SQLite)

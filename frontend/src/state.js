@@ -1,7 +1,8 @@
 import { loadUser, saveUser } from './store/session.js';
+import { findVoucher } from './data/vouchers.js';
 
 const VALID_PAGES = ['home', 'menu', 'cart', 'checkout', 'account', 'build-box', 'gallery', 'contact', 'track',
-  'delivery', 'allergens', 'gifting', 'masterclasses', 'privacy', 'terms'];
+  'delivery', 'allergens', 'gifting', 'masterclasses', 'privacy', 'terms', 'admin'];
 
 // Deep links live in the hash so a reload lands on the page we left.
 export function pageFromLocation() {
@@ -196,15 +197,15 @@ export function removeCartItem(cartItemId) {
 }
 
 export function applyCoupon(code) {
-  const clean = (code || '').trim().toUpperCase();
-  if (clean === 'WELCOME10') {
-    state.coupon = { code: 'WELCOME10', percent: 10, discountFixed: 0, applied: true };
-    showToast('Coupon WELCOME10 applied! (10% discount)');
-  } else if (clean === 'ESHA2025') {
-    state.coupon = { code: 'ESHA2025', percent: 0, discountFixedBdt: 400, discountFixedUsd: 10, applied: true };
-    showToast('Voucher ESHA2025 applied! ($10 / ৳400 off)');
-  } else {
+  const voucher = findVoucher(code);
+  if (!voucher) {
     showToast('Invalid voucher code. Try WELCOME10 or ESHA2025');
+  } else if (voucher.type === 'percent') {
+    state.coupon = { code: voucher.code, percent: voucher.percent, applied: true };
+    showToast(`Coupon ${voucher.code} applied! (${voucher.percent}% discount)`);
+  } else {
+    state.coupon = { code: voucher.code, percent: 0, discountFixedBdt: voucher.amountBdt, discountFixedUsd: voucher.amountUsd, applied: true };
+    showToast(`Voucher ${voucher.code} applied! ($${voucher.amountUsd} / ৳${voucher.amountBdt} off)`);
   }
   notify();
 }

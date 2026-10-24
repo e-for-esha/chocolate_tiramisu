@@ -51,6 +51,7 @@ import {
 import { renderGalleryView } from './views/galleryView.js';
 import { renderContactView } from './views/contactView.js';
 import { renderInfoView } from './views/infoView.js';
+import { renderAdminView, setAdminState } from './views/adminView.js';
 import { renderTrackView, setTrackLookup, prefillTrackLookup } from './views/trackView.js';
 import { 
   renderWishlistModal, 
@@ -63,11 +64,13 @@ import {
 import { toggleCustomDropdown, closeAllCustomDropdowns, openDropdowns } from './components/customSelect.js';
 import { renderPreloader, syncPreloaderProgress } from './components/preloader.js';
 import { renderBkashModal, bindBkashModal, openBkash, isBkashOpen } from './components/bkashModal.js';
-import { generateOrderNumber, saveOrder } from './store/orders.js';
+import { generateOrderNumber, saveOrder, updateOrderStatus, updateOrderPayment } from './store/orders.js';
 import { findZone, findTimeWindow, normalizePhone } from './data/delivery.js';
 import { getFieldError, setFieldError, syncFieldError, shakeField, validateFields } from './formValidation.js';
 
 const root = document.getElementById('root');
+
+const LOCAL_ADMIN_EMAIL = 'admin@esha.local';
 
 // The order waiting on the bKash window, if any
 let pendingOrder = null;
@@ -161,6 +164,9 @@ function renderApp() {
       break;
     case 'track':
       mainContent = renderTrackView();
+      break;
+    case 'admin':
+      mainContent = renderAdminView();
       break;
     case 'delivery':
     case 'allergens':
@@ -788,7 +794,9 @@ function attachEventHandlers() {
       const fullName = document.getElementById('auth-fullname')?.value.trim();
       const known = loadUser();
       const name = fullName || (known?.email === email ? known.name : email.split('@')[0]);
-      setUser(known?.email === email && !fullName ? known : { name, email, city: selectedCity, phone: '', address: {} });
+      // Local demo admin until the backend has real roles
+      const role = email.toLowerCase() === LOCAL_ADMIN_EMAIL ? 'admin' : 'customer';
+      setUser(known?.email === email && !fullName ? known : { name, email, city: selectedCity, phone: '', address: {}, role });
       showToast(`Welcome to the Atelier, ${name}!`);
       renderApp();
     });
@@ -809,6 +817,46 @@ function attachEventHandlers() {
       renderApp();
     });
   }
+
+  // Admin console
+  document.querySelectorAll('[data-admin-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setAdminState({ tab: btn.getAttribute('data-admin-tab') });
+      renderApp();
+    });
+  });
+  document.getElementById('admin-status-filter')?.addEventListener('change', (e) => {
+    setAdminState({ status: e.target.value });
+    renderApp();
+  });
+  document.getElementById('admin-date-filter')?.addEventListener('change', (e) => {
+    setAdminState({ date: e.target.value });
+    renderApp();
+  });
+  document.getElementById('admin-clear-date')?.addEventListener('click', () => {
+    setAdminState({ date: '' });
+    renderApp();
+  });
+  document.querySelectorAll('[data-admin-advance]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      updateOrderStatus(btn.getAttribute('data-admin-advance'), btn.getAttribute('data-next'));
+      showToast('Order status updated');
+    });
+  });
+  document.querySelectorAll('[data-admin-cod-paid]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      updateOrderPayment(btn.getAttribute('data-admin-cod-paid'), 'paid');
+      showToast('Cash payment recorded');
+    });
+  });
+  document.querySelectorAll('[data-admin-cancel]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const number = btn.getAttribute('data-admin-cancel');
+      const order = updateOrderStatus(number, 'cancelled');
+      if (order?.paymentStatus === 'paid') updateOrderPayment(number, 'refunded');
+      showToast(`Order ${number} cancelled`);
+    });
+  });
 
   // Profile and saved address
   const profileForm = document.getElementById('profile-form');

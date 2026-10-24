@@ -73,3 +73,12 @@ export function updateOrderStatus(number, status) {
   writeAll(orders);
   return order;
 }
+
+export function updateOrderPayment(number, paymentStatus) {
+  const orders = readAll();
+  const order = orders.find(o => o.number === number);
+  if (!order) return null;
+  order.paymentStatus = paymentStatus;
+  writeAll(orders);
+  return order;
+}
