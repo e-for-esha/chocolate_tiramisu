@@ -38,7 +38,7 @@ export function renderFooter() {
               <button data-nav="home" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Brand Philosophy</button>
               <button data-nav="home" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Courier & Cold Delivery</button>
               <button data-nav="menu" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Dietary & Ingredients</button>
-              <button data-nav="checkout" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Order Tracking</button>
+              <button data-nav="track" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Order Tracking</button>
             </div>
           </div>
 

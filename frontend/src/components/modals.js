@@ -119,7 +119,7 @@ export function renderOrderSuccessModal() {
 
         <div class="flex flex-col sm:flex-row gap-3">
           <button id="view-order-vault-btn" class="flex-1 py-3 bg-[#000000] text-white rounded font-label-interactive text-[13px] tracking-wider uppercase hover:bg-[#785748] transition-colors">
-            View in Vault
+            ${state.user ? 'View in Vault' : 'Track this order'}
           </button>
           <button id="close-order-success-btn" class="flex-1 py-3 bg-white border border-[#d1c4bd] text-[#1b1c1a] rounded font-label-interactive text-[13px] tracking-wider uppercase hover:bg-[#eae8e5] transition-colors">
             Back to Home

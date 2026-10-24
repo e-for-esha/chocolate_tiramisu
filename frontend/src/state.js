@@ -1,6 +1,6 @@
 import { loadUser, saveUser } from './store/session.js';
 
-const VALID_PAGES = ['home', 'menu', 'cart', 'checkout', 'account', 'build-box', 'gallery', 'contact'];
+const VALID_PAGES = ['home', 'menu', 'cart', 'checkout', 'account', 'build-box', 'gallery', 'contact', 'track'];
 
 // Deep links live in the hash so a reload lands on the page we left.
 export function pageFromLocation() {

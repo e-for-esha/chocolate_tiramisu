@@ -50,12 +50,14 @@ import {
 } from './views/buildBoxView.js';
 import { renderGalleryView } from './views/galleryView.js';
 import { renderContactView } from './views/contactView.js';
+import { renderTrackView, setTrackLookup, prefillTrackLookup } from './views/trackView.js';
 import { 
   renderWishlistModal, 
   renderOrderSuccessModal, 
   renderToast,
   setWishlistModal,
-  setOrderSuccessModal
+  setOrderSuccessModal,
+  orderSuccessModal
 } from './components/modals.js';
 import { toggleCustomDropdown, closeAllCustomDropdowns, openDropdowns } from './components/customSelect.js';
 import { renderPreloader, syncPreloaderProgress } from './components/preloader.js';
@@ -119,7 +121,8 @@ function completeOrder(order, payment = null) {
     date: order.date,
     timeWindow: order.timeWindow,
     method: order.method === 'COD' ? 'Cash on Delivery' : 'bKash (simulated)',
-    trxId: order.trxId
+    trxId: order.trxId,
+    email: order.email
   });
 
   state.cart = [];
@@ -154,6 +157,9 @@ function renderApp() {
       break;
     case 'contact':
       mainContent = renderContactView();
+      break;
+    case 'track':
+      mainContent = renderTrackView();
       break;
     default:
       mainContent = renderHomeView();
@@ -564,8 +570,14 @@ function attachEventHandlers() {
   const viewOrderVaultBtn = document.getElementById('view-order-vault-btn');
   if (viewOrderVaultBtn) {
     viewOrderVaultBtn.addEventListener('click', () => {
+      const { orderId, email } = orderSuccessModal;
       setOrderSuccessModal(null);
-      navigateTo('account');
+      if (state.user) {
+        navigateTo('account');
+      } else {
+        prefillTrackLookup(orderId, email);
+        navigateTo('track');
+      }
     });
   }
   const closeOrderSuccessBtn = document.getElementById('close-order-success-btn');
@@ -769,6 +781,22 @@ function attachEventHandlers() {
       const name = fullName || (known?.email === email ? known.name : email.split('@')[0]);
       setUser(known?.email === email && !fullName ? known : { name, email, city: selectedCity, phone: '', address: {} });
       showToast(`Welcome to the Atelier, ${name}!`);
+      renderApp();
+    });
+  }
+
+  // Guest order tracking
+  const trackForm = document.getElementById('track-form');
+  if (trackForm) {
+    const trackFields = [...trackForm.querySelectorAll('input')];
+    trackFields.forEach(field => field.addEventListener('input', () => syncFieldError(field)));
+    trackForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!validateFields(trackFields)) return;
+      setTrackLookup(
+        document.getElementById('track-number').value.trim().toUpperCase(),
+        document.getElementById('track-email').value.trim()
+      );
       renderApp();
     });
   }
