@@ -44,10 +44,11 @@ def get_zone(zone_id):
     return zone
 
 
-def slot_availability(day):
+def slot_availability(day, sweep=True):
     """Capacity and bookings for each time window on one date."""
-    from .payments import expire_stale_payments
-    expire_stale_payments()
+    if sweep:
+        from .payments import expire_stale_payments
+        expire_stale_payments()
 
     first, last = date_range()
     iso = day.isoformat()
@@ -78,12 +79,12 @@ def slot_availability(day):
     return slots
 
 
-def check_slot(day, window_id):
+def check_slot(day, window_id, sweep=True):
     """Raise unless the window on that day can take one more order. Returns the window row."""
     window = query_one('SELECT * FROM time_windows WHERE id = ?', (window_id,))
     if window is None:
         raise ApiError('Choose a time window.', 422, 'invalid_window', {'timeWindow': 'Choose a time window.'})
-    slot = next(s for s in slot_availability(day) if s['id'] == window_id)
+    slot = next(s for s in slot_availability(day, sweep) if s['id'] == window_id)
     if not slot['available']:
         field = 'deliveryDate' if 'date' in slot['reason'] else 'timeWindow'
         raise ApiError(slot['reason'], 409, 'slot_unavailable', {field: slot['reason']})
