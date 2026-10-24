@@ -1,0 +1,154 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.25}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\title{Software Requirements Specification\\[4pt]\large Chocolate Tiramisu by Esha --- Online Store}
+\author{}
+\date{Version 1.0}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+
+\subsection{Purpose}
+This document specifies the requirements of the Tiramisu online store: a web storefront, a backend API and an admin console. It is the baseline for development, testing and acceptance.
+
+\subsection{Scope}
+Customers in Dhaka browse chilled tiramisu, build custom tasting boxes, order for a chosen delivery date and time window, and pay with a simulated bKash flow or Cash on Delivery. Staff manage orders, products, vouchers and delivery capacity. This is a university project: no real payment, email or SMS provider is connected.
+
+\subsection{Definitions}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\textbf{Tray} & Shopping cart \\
+\textbf{Tasting box} & Custom box of 4 or 6 mini tins chosen by the customer \\
+\textbf{Zone} & Dhaka delivery area with its own fee \\
+\textbf{Time window} & Morning (10--13), Afternoon (14--17) or Evening (18--21) delivery slot \\
+\textbf{Outbox} & Table where simulated emails and SMS are stored instead of being sent \\
+\textbf{COD} & Cash on Delivery \\
+\end{tabularx}
+
+\subsection{Requirement priority}
+\textbf{Must}: required for release. \textbf{Should}: important, may follow shortly. \textbf{Could}: optional.
+
+% ---------------------------------------------------------------------------
+\section{Overall Description}
+
+\subsection{Product perspective}
+A new, self-contained system: a single-page web storefront talks to a REST API, which stores data in a relational database. Payments, email and SMS are simulated inside the system.
+
+\subsection{Product functions}
+Catalog browsing and search; custom tasting boxes; persistent tray with vouchers; checkout with delivery slots; simulated bKash and COD payment; accounts and order tracking; contact form; admin console.
+
+\subsection{User classes}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\textbf{Guest} & Browses, uses the tray, checks out, tracks an order by number and email \\
+\textbf{Customer} & Guest functions plus profile, saved address, wishlist and order history \\
+\textbf{Staff} & Views orders, advances order status, reads enquiries and the outbox \\
+\textbf{Admin} & Staff functions plus products, vouchers, delivery settings and user roles \\
+\end{tabularx}
+
+\subsection{Constraints}
+\begin{itemize}
+  \item Frontend: Vite, Tailwind CSS and plain JavaScript. Backend: Python Flask with SQLite; no other backend packages.
+  \item Prices are stored in whole taka (BDT) and whole US dollars; BDT is the currency of record.
+  \item No real payment credentials are processed; the bKash PIN is never stored.
+\end{itemize}
+
+\subsection{Assumptions}
+Delivery is within Dhaka only. The Milano, Roma and London ateliers are brand content, not fulfilment locations.
+
+% ---------------------------------------------------------------------------
+\section{Specific Requirements}
+
+\subsection{External interfaces}
+\begin{itemize}
+  \item \textbf{User interface}: responsive from 320\,px; each page has its own URL (\texttt{\#/menu}, \texttt{\#/cart}, \ldots); currency switch BDT/USD.
+  \item \textbf{Software interface}: JSON REST API under \texttt{/api}; errors as \texttt{\{error: \{code, message, fields\}\}}; session cookie for sign-in.
+\end{itemize}
+
+\subsection{Functional requirements}
+
+\subsubsection*{Catalog}
+\begin{tabularx}{\linewidth}{@{}lLl@{}}
+\hline
+FR-1 & List products 12 per page with search, category, flavor, portion, budget and dietary filters and four sort orders. & Must \\
+FR-2 & Show featured products on Home and Menu. & Should \\
+\hline
+\end{tabularx}
+
+\subsubsection*{Tasting box and tray}
+\begin{tabularx}{\linewidth}{@{}lLl@{}}
+\hline
+FR-3 & Build a 4- or 6-tin box (BDT 1,370 / 1,980) with flavors, ribbon, wax seal and card message. & Must \\
+FR-4 & Keep the tray across reloads; merge a guest tray into the account on sign-in. & Must \\
+FR-5 & Apply one voucher (percent or fixed, with limits); compute all totals on the server. & Must \\
+FR-6 & Free delivery from BDT 3,500; show progress towards it. & Must \\
+FR-7 & Add an optional gift note (max 250 characters) and ribbon colour to the order. & Should \\
+\hline
+\end{tabularx}
+
+\subsubsection*{Checkout and payment}
+\begin{tabularx}{\linewidth}{@{}lLl@{}}
+\hline
+FR-8 & Collect email, Bangladeshi mobile number, recipient, zone, address and instructions. & Must \\
+FR-9 & Offer delivery dates from tomorrow to 14 days ahead and only time windows with free capacity. & Must \\
+FR-10 & Simulated bKash: wallet number, one-time code, 5-digit PIN, within 120 seconds; wallet \texttt{01700000000} always fails. & Must \\
+FR-11 & Cash on Delivery confirms the order immediately with payment due on delivery. & Must \\
+FR-12 & Give each order a unique number \texttt{ESH-} plus 6 digits and store a snapshot of items and prices. & Must \\
+\hline
+\end{tabularx}
+
+\subsubsection*{Accounts and orders}
+\begin{tabularx}{\linewidth}{@{}lLl@{}}
+\hline
+FR-13 & Sign up, sign in, sign out; passwords need 8+ characters with lower, upper, number and symbol. & Must \\
+FR-14 & Reset a forgotten password with a single-use link valid for 60 minutes. & Must \\
+FR-15 & Edit profile and saved delivery address; keep a wishlist per account. & Should \\
+FR-16 & Show order history and status timeline; let guests track by number and email. & Must \\
+FR-17 & Let customers cancel an order before production starts. & Could \\
+\hline
+\end{tabularx}
+
+\subsubsection*{Contact and notifications}
+\begin{tabularx}{\linewidth}{@{}lLl@{}}
+\hline
+FR-18 & Store contact enquiries and notify the atelier. & Must \\
+FR-19 & Write order, status and password emails/SMS to the outbox. & Should \\
+\hline
+\end{tabularx}
+
+\subsubsection*{Administration}
+\begin{tabularx}{\linewidth}{@{}lLl@{}}
+\hline
+FR-20 & Staff move orders Confirmed $\to$ In production $\to$ Dispatched $\to$ Delivered, record COD cash, cancel before production. & Must \\
+FR-21 & Admins manage products, vouchers, zone fees, window capacity, closed days and free-delivery thresholds. & Must \\
+FR-22 & Admins change user roles; every admin change is written to an audit log. & Should \\
+\hline
+\end{tabularx}
+
+\subsection{Order lifecycle}
+Placed $\to$ Confirmed (bKash paid or COD chosen) $\to$ In production $\to$ Dispatched $\to$ Delivered. A failed, expired or cancelled payment ends in \emph{Payment failed}; a cancelled order ends in \emph{Cancelled}. Both release the delivery slot.
+
+\subsection{Logical database requirements}
+Main entities: User, Product, Box option, Cart and Cart item, Voucher, Delivery zone, Time window and Slot override, Order, Order item, Order event, Payment, Enquiry, Outbox message, Audit log entry.
+
+\subsection{Non-functional requirements}
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\textbf{Performance} & Common API calls answer in under 300\,ms on a local server. \\
+\textbf{Security} & Hashed passwords; HTTP-only, SameSite session cookies; writes require a custom header and JSON (CSRF guard); sign-in endpoints rate-limited; server-side validation and escaped output. \\
+\textbf{Reliability} & Slot booking and order creation run in one transaction so capacity cannot be oversold. \\
+\textbf{Usability} & Purchase completes in four pages or fewer; inline field errors. \\
+\textbf{Accessibility} & Keyboard operable, labelled controls, respects reduced-motion settings. \\
+\textbf{Maintainability} & Automated backend tests for catalog, cart, vouchers, slots, orders, payments and admin. \\
+\end{tabularx}
+
+\end{document}
