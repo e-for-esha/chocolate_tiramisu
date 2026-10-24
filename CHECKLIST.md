@@ -16,7 +16,7 @@ One commit per finished task.
 - [x] 1.2 Cart: attach gift note + ribbon to the order; fix wishlist modal showing € prices
 - [x] 1.3 Checkout: real validation (required fields, email, BD phone `+8801XXXXXXXXX`, date picker from tomorrow to +14 days), remove demo pre-fill, zone labels with ৳ and $ fees
 - [x] 1.4 Simulated bKash checkout modal: wallet number → OTP → PIN, 120 s countdown, success and failure paths; COD kept as second option
-- [ ] 1.5 Forgot / reset password screens (replace the `alert()`)
+- [x] 1.5 Forgot / reset password screens (replace the `alert()`)
 - [ ] 1.6 Account: order history + tracking timeline from real orders (no hard-coded order), profile and saved address editing
 - [ ] 1.7 Guest order tracking page (`#/track`), linked from the footer "Order Tracking"
 - [ ] 1.8 Content pages for dead footer links: Privacy, Terms, Allergen Guide, Corporate Gifting, Masterclasses

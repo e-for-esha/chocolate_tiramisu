@@ -30,7 +30,15 @@ import {
 } from './views/menuView.js';
 import { renderCartView, toggleGiftAccordion } from './views/cartView.js';
 import { renderCheckoutView, checkoutFormData, setCheckoutField } from './views/checkoutView.js';
-import { renderAccountView, accountMode, setAccountMode, setSelectedCity } from './views/accountView.js';
+import {
+  renderAccountView,
+  accountMode,
+  setAccountMode,
+  setSelectedCity,
+  resetLinkSentTo,
+  setResetLinkSentTo,
+  setResetEmail
+} from './views/accountView.js';
 import { 
   renderBuildBoxView, 
   boxConfig, 
@@ -588,6 +596,21 @@ function attachEventHandlers() {
     });
   }
 
+  // Forgot / reset password navigation
+  document.getElementById('auth-forgot-link')?.addEventListener('click', () => {
+    setAccountMode('forgot');
+    renderApp();
+  });
+  document.getElementById('auth-back-signin')?.addEventListener('click', () => {
+    setAccountMode('signin');
+    renderApp();
+  });
+  document.getElementById('auth-open-reset-link')?.addEventListener('click', () => {
+    setResetEmail(resetLinkSentTo);
+    setAccountMode('reset');
+    renderApp();
+  });
+
   // Google simulated auth
   const googleBtn = document.getElementById('google-auth-btn');
   if (googleBtn) {
@@ -744,6 +767,18 @@ function attachEventHandlers() {
       }
 
       authForm.querySelectorAll('input.is-invalid').forEach((field) => setFieldError(field, ''));
+
+      if (accountMode === 'forgot') {
+        setResetLinkSentTo(document.getElementById('auth-email').value.trim());
+        renderApp();
+        return;
+      }
+      if (accountMode === 'reset') {
+        setAccountMode('signin');
+        showToast('Password updated. Please sign in with your new password.');
+        renderApp();
+        return;
+      }
 
       const email = document.getElementById('auth-email')?.value || 'patron@atelier-esha.com';
       const name = document.getElementById('auth-fullname')?.value || 'Atelier Connoisseur';
