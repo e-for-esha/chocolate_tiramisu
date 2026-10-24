@@ -21,6 +21,8 @@ def create_app(test_config=None):
         SESSION_COOKIE_SAMESITE='Lax',
         SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE') == '1',
         PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 30,
+        # Where links in (simulated) emails point
+        FRONTEND_URL=os.environ.get('FRONTEND_URL', 'http://localhost:3000'),
     )
     if test_config:
         app.config.update(test_config)
@@ -43,7 +45,8 @@ def create_app(test_config=None):
                 return error_response('Send the request body as JSON.', 415, 'unsupported_media_type')
         return None
 
-    from . import cart, catalog, delivery
+    from . import auth, cart, catalog, delivery
+    app.register_blueprint(auth.bp)
     app.register_blueprint(catalog.bp)
     app.register_blueprint(cart.bp)
     app.register_blueprint(delivery.bp)

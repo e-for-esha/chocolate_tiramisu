@@ -4,6 +4,7 @@ import unittest
 
 from app import create_app
 from app.db import init_db
+from app.ratelimit import reset_rate_limits
 
 
 class ApiTestCase(unittest.TestCase):
@@ -16,6 +17,7 @@ class ApiTestCase(unittest.TestCase):
         with self.app.app_context():
             init_db()
         self.client = self.app.test_client()
+        reset_rate_limits()
 
     def tearDown(self):
         os.unlink(self.db_path)
