@@ -16,7 +16,8 @@ import {
   pageFromLocation,
   FIRST_LOAD_MS,
   showToast,
-  buildOrderDraft
+  buildOrderDraft,
+  setUser
 } from './state.js';
 import { PRODUCTS } from './data/products.js';
 import { renderHeader } from './components/header.js';
@@ -37,8 +38,10 @@ import {
   setSelectedCity,
   resetLinkSentTo,
   setResetLinkSentTo,
-  setResetEmail
+  setResetEmail,
+  selectedCity
 } from './views/accountView.js';
+import { loadUser } from './store/session.js';
 import { 
   renderBuildBoxView, 
   boxConfig, 
@@ -562,13 +565,6 @@ function attachEventHandlers() {
   if (viewOrderVaultBtn) {
     viewOrderVaultBtn.addEventListener('click', () => {
       setOrderSuccessModal(null);
-      if (!state.user) {
-        state.user = {
-          name: checkoutFormData.recipientName || 'Giancarlo Rossi',
-          email: checkoutFormData.email || 'patron@atelier-esha.com',
-          city: 'Milano'
-        };
-      }
       navigateTo('account');
     });
   }
@@ -610,20 +606,6 @@ function attachEventHandlers() {
     setAccountMode('reset');
     renderApp();
   });
-
-  // Google simulated auth
-  const googleBtn = document.getElementById('google-auth-btn');
-  if (googleBtn) {
-    googleBtn.addEventListener('click', () => {
-      state.user = {
-        name: 'Contessa Elena Vance',
-        email: 'elena.vance@milano-atelier.it',
-        city: 'Milano'
-      };
-      showToast('Authenticated via Google as Contessa Elena Vance');
-      renderApp();
-    });
-  }
 
   // Auth form submit
   const authForm = document.getElementById('auth-form');
@@ -780,11 +762,46 @@ function attachEventHandlers() {
         return;
       }
 
-      const email = document.getElementById('auth-email')?.value || 'patron@atelier-esha.com';
-      const name = document.getElementById('auth-fullname')?.value || 'Atelier Connoisseur';
-      const city = document.getElementById('auth-city')?.value || 'Milano';
-      state.user = { name, email, city };
+      // Local stand-in until the backend authenticates (Phase 3)
+      const email = document.getElementById('auth-email').value.trim();
+      const fullName = document.getElementById('auth-fullname')?.value.trim();
+      const known = loadUser();
+      const name = fullName || (known?.email === email ? known.name : email.split('@')[0]);
+      setUser(known?.email === email && !fullName ? known : { name, email, city: selectedCity, phone: '', address: {} });
       showToast(`Welcome to the Atelier, ${name}!`);
+      renderApp();
+    });
+  }
+
+  // Profile and saved address
+  const profileForm = document.getElementById('profile-form');
+  if (profileForm) {
+    const profileFields = [...profileForm.querySelectorAll('input')];
+    profileFields.forEach(field => field.addEventListener('input', () => syncFieldError(field)));
+    const profilePhone = document.getElementById('profile-phone');
+    profilePhone.addEventListener('blur', () => {
+      profilePhone.value = normalizePhone(profilePhone.value);
+    });
+
+    profileForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      profilePhone.value = normalizePhone(profilePhone.value);
+      if (!validateFields(profileFields)) return;
+      const value = id => document.getElementById(id).value.trim();
+      setUser({
+        ...state.user,
+        name: value('profile-name'),
+        phone: value('profile-phone'),
+        city: value('profile-city'),
+        address: {
+          recipientName: value('address-recipient'),
+          zoneId: value('address-zone'),
+          windowId: value('address-window'),
+          street: value('address-street'),
+          instructions: value('address-instructions')
+        }
+      });
+      showToast('Your details have been saved');
       renderApp();
     });
   }
@@ -793,7 +810,7 @@ function attachEventHandlers() {
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
-      state.user = null;
+      setUser(null);
       showToast('Signed out of Atelier Vault');
       renderApp();
     });

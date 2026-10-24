@@ -1,6 +1,9 @@
 import { state } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
 import { escapeHtml } from '../utils.js';
+import { ordersForEmail } from '../store/orders.js';
+import { renderOrderTimeline, renderOrderRow, isActiveOrder } from '../components/orderViews.js';
+import { ZONES, TIME_WINDOWS, BD_PHONE_PATTERN } from '../data/delivery.js';
 
 export const CITY_OPTIONS = [
   { value: 'Milano (Via Monte Napoleone)', label: 'Milano', subtext: 'Via Monte Napoleone Atelier' },
@@ -63,9 +66,36 @@ function renderPasswordGuidance() {
   `;
 }
 
+const fieldClass = 'bg-white border border-[#d1c4bd] px-3 py-2 rounded font-body-md text-[14px] text-[#1b1c1a] outline-none focus:border-[#1b1c1a]';
+
+function profileInput(id, label, value, attrs = '') {
+  return `
+    <div class="flex flex-col gap-1">
+      <label for="${id}" class="font-body-sm text-[12px] text-[#4e4540]">${label}</label>
+      <input id="${id}" class="${fieldClass}" value="${escapeHtml(value)}" ${attrs.includes('type=') ? '' : 'type="text"'} ${attrs}/>
+      <p id="${id}-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
+    </div>
+  `;
+}
+
+function profileSelect(id, label, options, selected) {
+  return `
+    <div class="flex flex-col gap-1">
+      <label for="${id}" class="font-body-sm text-[12px] text-[#4e4540]">${label}</label>
+      <select id="${id}" class="${fieldClass}">
+        ${options.map(o => `<option value="${escapeHtml(o.value)}" ${o.value === selected ? 'selected' : ''}>${escapeHtml(o.label)}</option>`).join('')}
+      </select>
+    </div>
+  `;
+}
+
 export function renderAccountView() {
   const isMember = !!state.user;
   const isNewPassword = accountMode === 'signup' || accountMode === 'reset';
+  const user = state.user || {};
+  const address = user.address || {};
+  const orders = isMember ? ordersForEmail(user.email) : [];
+  const activeOrder = orders.find(isActiveOrder);
 
   return `
     <div class="flex flex-col w-full bg-[#fcf9f6] text-[#1b1c1a]">
@@ -138,48 +168,61 @@ export function renderAccountView() {
                 <div class="flex items-center justify-between pb-4 border-b border-[#d1c4bd]/40">
                   <div class="flex items-center gap-3">
                     <div class="w-12 h-12 rounded-full bg-[#785748] text-white flex items-center justify-center font-display-hero text-lg">
-                      ${state.user.name.charAt(0)}
+                      ${escapeHtml(state.user.name.charAt(0))}
                     </div>
                     <div>
-                      <h2 class="font-display-hero text-[22px] text-[#1b1c1a]">${state.user.name}</h2>
-                      <span class="font-body-sm text-[12px] text-[#80756f]">${state.user.email} • Atelier Connoisseur Patron</span>
+                      <h2 class="font-display-hero text-[22px] text-[#1b1c1a]">${escapeHtml(state.user.name)}</h2>
+                      <span class="font-body-sm text-[12px] text-[#80756f]">${escapeHtml(state.user.email)} • Atelier Connoisseur Patron</span>
                     </div>
                   </div>
                   <button id="logout-btn" class="px-3 py-1.5 border border-[#d1c4bd] hover:bg-[#eae8e5] rounded text-xs font-label-interactive">Sign Out</button>
                 </div>
 
-                <!-- Active Dispatch Tracking Widget -->
-                <div class="bg-white p-5 rounded-xl border border-[#d1c4bd] flex flex-col gap-3">
-                  <div class="flex items-center justify-between">
-                    <span class="font-label-uppercase text-[11px] text-[#785748] font-bold">Active Transit Allocation</span>
-                    <span class="px-2 py-0.5 rounded-full bg-[#d6c3b8]/40 text-[#241913] text-[11px] font-medium flex items-center gap-1">
-                      <span class="w-2 h-2 rounded-full bg-[#785748] animate-ping"></span>
-                      Transit at 4.2°C Calibrated
-                    </span>
+                <!-- Active order -->
+                ${activeOrder ? `
+                  <div class="bg-white p-5 rounded-xl border border-[#d1c4bd] flex flex-col gap-3">
+                    <div class="flex items-center justify-between">
+                      <span class="font-label-uppercase text-[11px] text-[#785748] font-bold">Active Reservation</span>
+                      <span class="font-body-sm text-[12px] text-[#80756f]">Delivery ${escapeHtml(activeOrder.date)}</span>
+                    </div>
+                    <h3 class="font-display-hero text-[18px]">Order <span class="font-mono">${activeOrder.number}</span></h3>
+                    ${renderOrderTimeline(activeOrder)}
                   </div>
-                  <h3 class="font-display-hero text-[18px]">Order #ESH-884920 • Milanese Reserve Batch</h3>
-                  <div class="w-full bg-[#eae8e5] h-2 rounded-full overflow-hidden">
-                    <div class="bg-[#785748] h-full rounded-full" style="width: 70%;"></div>
+                ` : `
+                  <div class="bg-white p-5 rounded-xl border border-[#eae8e5] flex items-center justify-between gap-3">
+                    <span class="font-body-sm text-[13px] text-[#4e4540]">No active reservations right now.</span>
+                    <button data-nav="menu" class="px-4 py-2 bg-[#000000] text-white rounded font-label-interactive text-[12px] uppercase tracking-wider hover:bg-[#785748]">Browse menu</button>
                   </div>
-                  <div class="flex justify-between text-[12px] text-[#80756f]">
-                    <span>Atelier Hand-Crafting Complete</span>
-                    <span class="font-semibold text-[#1b1c1a]">Chilled Courier Out for Dispatch</span>
-                    <span>Doorstep Arrival</span>
-                  </div>
+                `}
+
+                <!-- Order history -->
+                <div class="flex flex-col gap-3">
+                  <span class="font-label-uppercase text-[11px] tracking-widest text-[#1b1c1a] font-bold uppercase">Order History</span>
+                  ${orders.length ? orders.map(renderOrderRow).join('') : `
+                    <p class="font-body-sm text-[13px] text-[#80756f]">Orders you place with ${escapeHtml(state.user.email)} will appear here.</p>
+                  `}
                 </div>
 
-                <!-- Saved Addresses & Atelier Preferences -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div class="bg-white p-4 rounded-lg border border-[#eae8e5]">
-                    <span class="font-label-uppercase text-[10px] text-[#80756f] block mb-1">Primary Chilled Address</span>
-                    <p class="font-body-sm text-[13px] text-[#1b1c1a] font-medium">Via Monte Napoleone 8, Milan</p>
-                    <p class="font-body-sm text-[12px] text-[#80756f]">Preferred window: Morning (10 AM - 1 PM)</p>
+                <!-- Profile & saved address -->
+                <form id="profile-form" class="bg-white p-5 rounded-xl border border-[#eae8e5] flex flex-col gap-4" novalidate>
+                  <span class="font-label-uppercase text-[11px] tracking-widest text-[#1b1c1a] font-bold uppercase">Profile &amp; Delivery Address</span>
+                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    ${profileInput('profile-name', 'Full name', user.name, 'required minlength="2" autocomplete="name"')}
+                    ${profileInput('profile-phone', 'Phone', user.phone, `type="tel" inputmode="tel" autocomplete="tel" pattern="${BD_PHONE_PATTERN}" data-pattern-message="Enter a Bangladeshi mobile number, e.g. 01712345678."`)}
+                    ${profileSelect('profile-city', 'Preferred atelier city', CITY_OPTIONS.map(c => ({ value: c.value, label: c.label })), user.city)}
+                    ${profileInput('address-recipient', 'Recipient name', address.recipientName, 'autocomplete="name"')}
+                    ${profileSelect('address-zone', 'Delivery zone', ZONES.map(z => ({ value: z.id, label: z.name })), address.zoneId)}
+                    ${profileSelect('address-window', 'Preferred time window', TIME_WINDOWS.map(w => ({ value: w.id, label: w.label })), address.windowId)}
                   </div>
-                  <div class="bg-white p-4 rounded-lg border border-[#eae8e5]">
-                    <span class="font-label-uppercase text-[10px] text-[#80756f] block mb-1">Patron Concierge</span>
-                    <p class="font-body-sm text-[13px] text-[#1b1c1a] font-medium">Direct Line to Head Pâtissier</p>
-                    <p class="font-body-sm text-[12px] text-[#785748]">concierge@esha-tiramisu.com</p>
-                  </div>
+                  ${profileInput('address-street', 'Street address', address.street, 'autocomplete="street-address"')}
+                  ${profileInput('address-instructions', 'Delivery instructions (optional)', address.instructions, 'maxlength="300"')}
+                  <button type="submit" class="self-start px-5 py-2.5 bg-[#000000] text-white rounded font-label-interactive text-[12px] uppercase tracking-wider hover:bg-[#785748]">Save details</button>
+                </form>
+
+                <div class="bg-white p-4 rounded-lg border border-[#eae8e5]">
+                  <span class="font-label-uppercase text-[10px] text-[#80756f] block mb-1">Patron Concierge</span>
+                  <p class="font-body-sm text-[13px] text-[#1b1c1a] font-medium">Direct Line to Head Pâtissier</p>
+                  <p class="font-body-sm text-[12px] text-[#785748]">projectbyesha@gmail.com</p>
                 </div>
               </div>
             ` : `

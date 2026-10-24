@@ -1,3 +1,5 @@
+import { loadUser, saveUser } from './store/session.js';
+
 const VALID_PAGES = ['home', 'menu', 'cart', 'checkout', 'account', 'build-box', 'gallery', 'contact'];
 
 // Deep links live in the hash so a reload lands on the page we left.
@@ -26,7 +28,7 @@ export const state = {
   deliveryFeeUsd: 5.00,
   deliveryFeeEur: 5.00,
   paymentMethod: 'bKash',
-  user: null, // { name: 'Contessa Elena Vance', email: 'elena.vance@milano-atelier.it', city: 'Milano' }
+  user: loadUser(), // { name, email, city, phone, address }
   freeShippingThresholdBdt: 3500,
   freeShippingThresholdUsd: 85,
   toastMessage: null,
@@ -122,6 +124,11 @@ export function navigateTo(page) {
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });
   notify();
+}
+
+export function setUser(user) {
+  state.user = user;
+  saveUser(user);
 }
 
 export function showToast(msg) {

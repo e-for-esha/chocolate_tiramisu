@@ -1,7 +1,7 @@
 import { state, getCartTotals } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
 import { renderBoxDetails, escapeHtml, ribbonName } from '../utils.js';
-import { ZONES, TIME_WINDOWS, deliveryDateRange, BD_PHONE_PATTERN } from '../data/delivery.js';
+import { ZONES, TIME_WINDOWS, deliveryDateRange, BD_PHONE_PATTERN, findZone } from '../data/delivery.js';
 
 const zoneOptions = () => ZONES.map(z => ({
   value: z.id,
@@ -27,7 +27,33 @@ export function setCheckoutField(field, value) {
   checkoutFormData[field] = value;
 }
 
+// Fill still-empty fields from the signed-in customer's saved details (FR-CHK-07)
+function prefillFromUser() {
+  const user = state.user;
+  if (!user) return;
+  const address = user.address || {};
+  const fill = (field, value) => {
+    if (!checkoutFormData[field] && value) checkoutFormData[field] = value;
+  };
+  fill('email', user.email);
+  fill('phone', user.phone);
+  fill('recipientName', address.recipientName || user.name);
+  fill('address', address.street);
+  fill('instructions', address.instructions);
+  if (!checkoutFormData.prefilled) {
+    if (address.zoneId) {
+      const zone = findZone(address.zoneId);
+      checkoutFormData.zone = zone.id;
+      state.deliveryFeeBdt = zone.feeBdt;
+      state.deliveryFeeUsd = zone.feeUsd;
+    }
+    if (address.windowId) checkoutFormData.timeWindow = address.windowId;
+    checkoutFormData.prefilled = true;
+  }
+}
+
 export function renderCheckoutView() {
+  prefillFromUser();
   const totals = getCartTotals();
   const isBdt = state.currency === 'BDT';
   const dates = deliveryDateRange();
