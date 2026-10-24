@@ -202,6 +202,7 @@ CREATE TABLE IF NOT EXISTS payments (
   wallet_masked TEXT,
   wallet_last TEXT,
   otp TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,  -- wrong OTP / PIN entries
   trx_id TEXT UNIQUE,
   amount_bdt INTEGER NOT NULL,
   failure_reason TEXT,
