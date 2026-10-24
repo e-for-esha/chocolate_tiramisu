@@ -50,6 +50,7 @@ import {
 } from './views/buildBoxView.js';
 import { renderGalleryView } from './views/galleryView.js';
 import { renderContactView } from './views/contactView.js';
+import { renderInfoView } from './views/infoView.js';
 import { renderTrackView, setTrackLookup, prefillTrackLookup } from './views/trackView.js';
 import { 
   renderWishlistModal, 
@@ -160,6 +161,14 @@ function renderApp() {
       break;
     case 'track':
       mainContent = renderTrackView();
+      break;
+    case 'delivery':
+    case 'allergens':
+    case 'gifting':
+    case 'masterclasses':
+    case 'privacy':
+    case 'terms':
+      mainContent = renderInfoView(state.activePage);
       break;
     default:
       mainContent = renderHomeView();

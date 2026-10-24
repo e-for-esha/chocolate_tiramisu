@@ -27,7 +27,7 @@ export function renderFooter() {
               <button data-nav="menu" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Tiramisu Menu</button>
               <button data-nav="build-box" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Build a Tasting Box</button>
               <button data-nav="menu" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Signature Tin Editions</button>
-              <button data-nav="menu" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Corporate Gifting</button>
+              <button data-nav="gifting" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Corporate Gifting</button>
             </div>
           </div>
 
@@ -36,8 +36,8 @@ export function renderFooter() {
             <span class="font-label-uppercase text-[11px] tracking-widest uppercase text-[#1b1c1a] font-bold">Information</span>
             <div class="flex flex-col gap-2">
               <button data-nav="home" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Brand Philosophy</button>
-              <button data-nav="home" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Courier & Cold Delivery</button>
-              <button data-nav="menu" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Dietary & Ingredients</button>
+              <button data-nav="delivery" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Courier & Cold Delivery</button>
+              <button data-nav="allergens" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Dietary & Ingredients</button>
               <button data-nav="track" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Order Tracking</button>
             </div>
           </div>
@@ -47,7 +47,7 @@ export function renderFooter() {
             <span class="font-label-uppercase text-[11px] tracking-widest uppercase text-[#1b1c1a] font-bold">Connect</span>
             <div class="flex flex-col gap-2">
               <button data-nav="gallery" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Visual Journal</button>
-              <button data-nav="account" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Private Masterclasses</button>
+              <button data-nav="masterclasses" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Private Masterclasses</button>
               <button data-nav="contact" class="text-left font-body-sm text-[13px] text-[#4e4540] hover:text-[#1b1c1a] transition-colors">Contact the Atelier</button>
               <a href="mailto:projectbyesha@gmail.com" class="font-body-sm text-[12px] text-[#80756f] pt-1 hover:text-[#785748]">projectbyesha@gmail.com</a>
             </div>
@@ -59,9 +59,9 @@ export function renderFooter() {
         <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-[#80756f] font-body-sm text-[12px]">
           <p>© 2025 Chocolate Tiramisu by Esha. All artisanal rights reserved.</p>
           <div class="flex items-center gap-6">
-            <span class="hover:text-[#1b1c1a] cursor-pointer transition-colors" onclick="alert('All packaging is 100% recyclable, compostable mycelium cold insulated.')">Privacy Policy</span>
-            <span class="hover:text-[#1b1c1a] cursor-pointer transition-colors" onclick="alert('Tasting reserve terms: Stored at 4°C, best consumed within 72 hours of unsealing.')">Terms of Tasting</span>
-            <span class="hover:text-[#1b1c1a] cursor-pointer transition-colors" onclick="alert('Contains: Dairy (Mascarpone), Eggs, Wheat. Nut-free variants prepared in dedicated sterilized zones.')">Allergen Guide</span>
+            <button data-nav="privacy" class="hover:text-[#1b1c1a] transition-colors">Privacy Policy</button>
+            <button data-nav="terms" class="hover:text-[#1b1c1a] transition-colors">Terms of Tasting</button>
+            <button data-nav="allergens" class="hover:text-[#1b1c1a] transition-colors">Allergen Guide</button>
           </div>
         </div>
 
