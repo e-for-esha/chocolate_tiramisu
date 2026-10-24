@@ -1,4 +1,5 @@
 import { state, getCartTotals } from '../state.js';
+import { renderBoxDetails } from '../utils.js';
 
 let giftAccordionOpen = true;
 
@@ -98,6 +99,7 @@ export function renderCartView() {
                           <span class="font-label-uppercase text-[10px] tracking-wider text-[#785748] uppercase font-bold">${item.edition || 'Artisanal Batch'}</span>
                           <h3 class="font-display-hero text-[18px] md:text-[20px] text-[#1b1c1a] leading-snug">${item.name}</h3>
                           <span class="font-body-sm text-[13px] text-[#4e4540]">${item.subtitle}</span>
+                          ${renderBoxDetails(item.boxConfig)}
                           <span class="font-caption-price text-[15px] text-[#1b1c1a] font-bold mt-1">${itemPrice}</span>
                         </div>
                       </div>

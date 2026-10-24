@@ -783,18 +783,18 @@ function attachEventHandlers() {
     });
   });
 
-  // Add custom box to tray
-  const addBoxBtn = document.getElementById('add-custom-box-btn') || document.getElementById('add-custom-box-btn-sidebar');
-  if (addBoxBtn) {
+  // Add custom box to tray (header button and sidebar button)
+  document.querySelectorAll('#add-custom-box-btn, #add-custom-box-btn-sidebar').forEach(addBoxBtn => {
     addBoxBtn.addEventListener('click', () => {
-      const isBdt = state.currency === 'BDT';
       const boxItem = {
         id: 'custom-box-' + Date.now(),
         name: `Bespoke ${boxConfig.size}-Piece Tasting Box`,
         edition: 'Custom Curation',
         weight: `${boxConfig.size * 200}g • Hand-Tied`,
         price: boxConfig.size === 4 ? 35 : 50,
+        priceUsd: boxConfig.size === 4 ? 35 : 50,
         priceBdt: boxConfig.size === 4 ? 1370 : 1980,
+        boxConfig: { ...boxConfig, slots: boxConfig.slots.slice(0, boxConfig.size) },
         image: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBJ7WdztIeHaC9RePnkPQi9E59oz7eXL-Xp90Y1cLrtgi4Ms48U7pI7Y2haSacEHaQZ7skBwbpcIMj102UYcMQXbipXwGglTe0Oe6q31QdKGRu7Gruf_vw2XI6X71quMrS17OFoGAwZtYyOjTH4Rlql6MfWoLhQmzX_V5xzF9btWryP9-dZdzwA0X1iLQIPg7SbkTCjVzEjvoKEoCfkcCELW4Ok2p4cPUjoLRSductNdZBcFlagSNarGw'
       };
       addToCart(boxItem, 1);
@@ -805,7 +805,7 @@ function attachEventHandlers() {
       });
       navigateTo('cart');
     });
-  }
+  });
 }
 
 // Global click outside listener to close custom selects

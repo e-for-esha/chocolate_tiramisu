@@ -1,5 +1,6 @@
 import { state, getCartTotals } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
+import { renderBoxDetails } from '../utils.js';
 
 export const ZONE_OPTIONS = [
   { value: 'Gulshan / Banani (Chilled Express - $5.00)', label: 'Gulshan / Banani (Chilled Express - $5.00)', subtext: 'Chilled Express • 4°C Vault' },
@@ -212,6 +213,7 @@ export function renderCheckoutView() {
                     <div class="flex flex-col flex-grow">
                       <span class="font-display-hero text-[16px] text-[#1b1c1a] leading-tight">${item.name}</span>
                       <span class="font-body-sm text-[12px] text-[#80756f]">${item.subtitle}</span>
+                      ${renderBoxDetails(item.boxConfig, true)}
                       <div class="flex items-center justify-between mt-1">
                         <span class="font-body-sm text-[13px] text-[#4e4540]">Qty: ${item.quantity}</span>
                         <span class="font-caption-price text-[14px] text-[#1b1c1a] font-bold">${itemTotal}</span>

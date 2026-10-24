@@ -3,7 +3,7 @@ import { state, getCartTotals } from '../state.js';
 const NAV_ITEMS = [
   { id: 'home', label: 'Home' },
   { id: 'menu', label: 'Menu' },
-  // { id: 'build-box', label: 'Build a Box' },
+  { id: 'build-box', label: 'Build a Box' },
   { id: 'gallery', label: 'Gallery' },
   { id: 'contact', label: 'Contact' }
 ];

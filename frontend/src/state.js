@@ -148,7 +148,8 @@ export function toggleWishlist(productId) {
 }
 
 export function addToCart(product, qty = 1) {
-  const existing = state.cart.find(item => item.productId === product.id);
+  // Custom boxes are one-offs, so they never merge into an existing line
+  const existing = !product.boxConfig && state.cart.find(item => item.productId === product.id);
   if (existing) {
     existing.quantity += qty;
   } else {
@@ -159,10 +160,11 @@ export function addToCart(product, qty = 1) {
       edition: product.edition,
       subtitle: `${product.weight} • Artisanal Reserve`,
       priceEur: product.price,
-      priceUsd: Math.round(product.price * 0.9),
+      priceUsd: product.priceUsd ?? Math.round(product.price * 0.9),
       priceBdt: product.priceBdt || 1650,
       quantity: qty,
-      image: product.image
+      image: product.image,
+      boxConfig: product.boxConfig ? structuredClone(product.boxConfig) : null
     });
   }
   showToast(`Added "${product.name}" to Atelier Tray`);

@@ -1,5 +1,6 @@
 import { state, addToCart } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
+import { escapeHtml } from '../utils.js';
 
 export let boxConfig = {
   size: 4, // 4 or 6
@@ -167,7 +168,7 @@ export function renderBuildBoxView() {
               <!-- Card Message -->
               <div class="flex flex-col gap-2 pt-2 border-t border-[#d1c4bd]/40">
                 <span class="font-label-uppercase text-[11px] text-[#4e4540] font-semibold">Included Calligraphy Card</span>
-                <textarea id="box-card-input" class="w-full bg-white p-3 rounded border border-[#d1c4bd] text-xs font-body-sm resize-none focus:outline-none focus:border-[#1b1c1a]" rows="3">${boxConfig.cardMessage}</textarea>
+                <textarea id="box-card-input" class="w-full bg-white p-3 rounded border border-[#d1c4bd] text-xs font-body-sm resize-none focus:outline-none focus:border-[#1b1c1a]" rows="3" maxlength="250">${escapeHtml(boxConfig.cardMessage)}</textarea>
               </div>
 
               <button id="add-custom-box-btn-sidebar" class="w-full py-4 bg-[#000000] hover:bg-[#785748] text-white font-label-interactive text-[13px] uppercase tracking-wider rounded transition-colors shadow-md cursor-pointer">
