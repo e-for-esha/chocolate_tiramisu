@@ -39,7 +39,7 @@ One commit per finished task.
 
 ## Phase 3 — Connect frontend to backend
 
-- [ ] 3.1 `api.js` fetch helper + Vite dev proxy `/api` → Flask
+- [x] 3.1 `api.js` fetch helper + Vite dev proxy `/api` → Flask
 - [ ] 3.2 Catalog, featured items and box options from the API
 - [ ] 3.3 Cart, vouchers and totals from the API
 - [ ] 3.4 Checkout, zones, slots, order creation and bKash simulation
