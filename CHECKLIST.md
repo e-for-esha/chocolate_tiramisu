@@ -27,7 +27,7 @@ One commit per finished task.
 
 - [x] 2.1 Scaffold: app factory, `requirements.txt`, `schema.sql`, seed data (products, box options, zones, vouchers), JSON error format
 - [x] 2.2 Catalog: `GET /api/products` (search, filters, sort, pagination), `/products/:id`, `/products/featured`, `/box/options`
-- [ ] 2.3 Cart + totals + vouchers (session-based for guests, merged on sign-in)
+- [x] 2.3 Cart + totals + vouchers (session-based for guests, merged on sign-in)
 - [ ] 2.4 Delivery zones and time slots with daily capacity
 - [ ] 2.5 Auth: sign-up, sign-in, sign-out, `/auth/me`, password rules, forgot/reset tokens
 - [ ] 2.6 Account: profile, addresses, wishlist
