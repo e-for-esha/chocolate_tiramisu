@@ -1,3 +1,27 @@
+import { escapeHtml } from '../utils.js';
+
+export const TOPICS = [
+  'Reservation or delivery',
+  'Ingredients and allergens',
+  'Gifting and bespoke orders',
+  'Press and partnerships',
+  'Something else'
+];
+
+// What the visitor has typed, so a re-render doesn't wipe it
+export const contactDraft = { name: '', email: '', topic: TOPICS[0], message: '' };
+export let contactSending = false;
+export let contactSent = false;
+
+export function setContactStatus({ sending = contactSending, sent = contactSent } = {}) {
+  contactSending = sending;
+  contactSent = sent;
+}
+
+export function clearContactDraft() {
+  Object.assign(contactDraft, { name: '', email: '', topic: TOPICS[0], message: '' });
+}
+
 export function renderContactView() {
   return `
     <div class="w-full px-4 py-10 md:px-8 md:py-14 lg:px-16">
@@ -49,43 +73,42 @@ export function renderContactView() {
               <p class="mt-1 font-body-sm text-[13px] text-[#4e4540]">Complete the details below to prepare an email to our atelier.</p>
             </div>
 
-            <form id="contact-form" class="flex flex-col gap-5">
+            <form id="contact-form" class="flex flex-col gap-5" novalidate>
               <div class="grid gap-5 sm:grid-cols-2">
                 <div class="flex flex-col gap-1.5">
                   <label for="contact-name" class="font-label-interactive text-[13px] font-medium text-[#1b1c1a]">Your name</label>
-                  <input id="contact-name" name="name" class="min-h-12 rounded-md border border-[#d1c4bd] bg-white px-3.5 font-body-md text-[14px] text-[#1b1c1a] focus:border-[#785748] focus:outline-none focus:ring-2 focus:ring-[#785748]/20" type="text" autocomplete="name" required />
+                  <input id="contact-name" name="name" class="min-h-12 rounded-md border border-[#d1c4bd] bg-white px-3.5 font-body-md text-[14px] text-[#1b1c1a] focus:border-[#785748] focus:outline-none focus:ring-2 focus:ring-[#785748]/20" type="text" autocomplete="name" required minlength="2" maxlength="80" value="${escapeHtml(contactDraft.name)}" />
+                  <p id="contact-name-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
                 </div>
                 <div class="flex flex-col gap-1.5">
                   <label for="contact-email" class="font-label-interactive text-[13px] font-medium text-[#1b1c1a]">Email address</label>
-                  <input id="contact-email" name="email" class="min-h-12 rounded-md border border-[#d1c4bd] bg-white px-3.5 font-body-md text-[14px] text-[#1b1c1a] focus:border-[#785748] focus:outline-none focus:ring-2 focus:ring-[#785748]/20" type="email" autocomplete="email" required />
+                  <input id="contact-email" name="email" class="min-h-12 rounded-md border border-[#d1c4bd] bg-white px-3.5 font-body-md text-[14px] text-[#1b1c1a] focus:border-[#785748] focus:outline-none focus:ring-2 focus:ring-[#785748]/20" type="email" autocomplete="email" required value="${escapeHtml(contactDraft.email)}" />
+                  <p id="contact-email-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
                 </div>
               </div>
 
               <div class="flex flex-col gap-1.5">
                 <label for="contact-topic" class="font-label-interactive text-[13px] font-medium text-[#1b1c1a]">What can we help with?</label>
                 <select id="contact-topic" name="topic" class="min-h-12 rounded-md border border-[#d1c4bd] bg-white px-3.5 font-body-md text-[14px] text-[#1b1c1a] focus:border-[#785748] focus:outline-none focus:ring-2 focus:ring-[#785748]/20">
-                  <option>Reservation or delivery</option>
-                  <option>Ingredients and allergens</option>
-                  <option>Gifting and bespoke orders</option>
-                  <option>Press and partnerships</option>
-                  <option>Something else</option>
+                  ${TOPICS.map(topic => `<option ${topic === contactDraft.topic ? 'selected' : ''}>${topic}</option>`).join('')}
                 </select>
               </div>
 
               <div class="flex flex-col gap-1.5">
                 <label for="contact-message" class="font-label-interactive text-[13px] font-medium text-[#1b1c1a]">Your message</label>
-                <textarea id="contact-message" name="message" class="min-h-40 resize-y rounded-md border border-[#d1c4bd] bg-white px-3.5 py-3 font-body-md text-[14px] leading-relaxed text-[#1b1c1a] focus:border-[#785748] focus:outline-none focus:ring-2 focus:ring-[#785748]/20" required></textarea>
+                <textarea id="contact-message" name="message" class="min-h-40 resize-y rounded-md border border-[#d1c4bd] bg-white px-3.5 py-3 font-body-md text-[14px] leading-relaxed text-[#1b1c1a] focus:border-[#785748] focus:outline-none focus:ring-2 focus:ring-[#785748]/20" required minlength="10" maxlength="2000">${escapeHtml(contactDraft.message)}</textarea>
+                <p id="contact-message-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
               </div>
 
               <div class="flex flex-col items-start gap-4 border-t border-[#d1c4bd]/50 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                <button class="inline-flex min-h-12 items-center gap-2 rounded bg-[#241913] px-6 font-label-interactive text-[13px] font-semibold text-white transition-colors hover:bg-[#785748] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748]" type="submit">
-                  Prepare email
+                <button ${contactSending ? 'disabled' : ''} class="inline-flex min-h-12 disabled:opacity-60 items-center gap-2 rounded bg-[#241913] px-6 font-label-interactive text-[13px] font-semibold text-white transition-colors hover:bg-[#785748] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748]" type="submit">
+                  ${contactSending ? 'Sending…' : 'Send message'}
                   <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
                 </button>
-                <p class="max-w-xs font-body-sm text-[11px] leading-relaxed text-[#80756f]">This opens your email app with the message prepared. You can review it before sending.</p>
+                <p class="max-w-xs font-body-sm text-[11px] leading-relaxed text-[#80756f]">We reply within one working day. A copy of your note is sent to your email.</p>
               </div>
 
-              <div id="contact-form-result" class="hidden border-l-2 border-[#785748] bg-[#f6f3f0] p-4" role="status" aria-live="polite"></div>
+              <div id="contact-form-result" class="${contactSent ? '' : 'hidden'} border-l-2 border-[#785748] bg-[#f6f3f0] p-4 font-body-sm text-[13px] text-[#1b1c1a]" role="status" aria-live="polite">${contactSent ? 'Thank you. Your note has reached the atelier and a confirmation is on its way to your inbox.' : ''}</div>
             </form>
           </section>
         </div>

@@ -65,7 +65,7 @@ import {
   setSlotFlavor 
 } from './views/buildBoxView.js';
 import { renderGalleryView } from './views/galleryView.js';
-import { renderContactView } from './views/contactView.js';
+import { renderContactView, contactDraft, contactSending, setContactStatus, clearContactDraft } from './views/contactView.js';
 import { renderInfoView } from './views/infoView.js';
 import { renderAdminView, setAdminState } from './views/adminView.js';
 import { renderTrackView, setTrackLookup, prefillTrackLookup } from './views/trackView.js';
@@ -319,31 +319,34 @@ function attachEventHandlers() {
 
   const contactForm = document.getElementById('contact-form');
   if (contactForm) {
-    contactForm.addEventListener('submit', (e) => {
+    const contactFields = [...contactForm.querySelectorAll('input, textarea')];
+    contactForm.querySelectorAll('input, textarea, select').forEach(field => {
+      field.addEventListener('input', () => {
+        contactDraft[field.name] = field.value;
+        syncFieldError(field);
+      });
+    });
+    contactForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!contactForm.reportValidity()) return;
-
-      const formData = new FormData(contactForm);
-      const subject = `[${formData.get('topic')}] Message from ${formData.get('name')}`;
-      const body = [
-        `Name: ${formData.get('name')}`,
-        `Email: ${formData.get('email')}`,
-        '',
-        formData.get('message')
-      ].join('\n');
-      const mailto = `mailto:projectbyesha@gmail.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      const result = document.getElementById('contact-form-result');
-      const link = document.createElement('a');
-
-      result.replaceChildren();
-      result.classList.remove('hidden');
-      const message = document.createElement('p');
-      message.className = 'font-body-sm text-[13px] text-[#1b1c1a]';
-      message.textContent = 'Your email draft is ready. It has not been sent yet.';
-      link.className = 'mt-2 inline-flex min-h-10 items-center gap-1 font-label-interactive text-[13px] font-semibold text-[#785748] underline underline-offset-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#785748]';
-      link.href = mailto;
-      link.textContent = 'Open email draft';
-      result.append(message, link);
+      if (contactSending || !validateFields(contactFields)) return;
+      setContactStatus({ sending: true, sent: false });
+      renderApp();
+      try {
+        await api.post('/enquiries', {
+          name: contactDraft.name.trim(),
+          email: contactDraft.email.trim(),
+          topic: contactDraft.topic,
+          message: contactDraft.message.trim()
+        });
+        clearContactDraft();
+        setContactStatus({ sending: false, sent: true });
+        renderApp();
+      } catch (err) {
+        setContactStatus({ sending: false });
+        renderApp();
+        showToast(err.message);
+        showFieldErrors(err.fields, { name: 'contact-name', email: 'contact-email', message: 'contact-message' });
+      }
     });
   }
 
