@@ -151,17 +151,11 @@ export function renderCheckoutView() {
               </div>
               
               <!-- Payment Tabs / Options -->
-              <div class="grid grid-cols-3 gap-3">
+              <div class="grid grid-cols-2 gap-3">
                 <label data-pay="bKash" class="cursor-pointer border ${checkoutFormData.paymentMethod === 'bKash' ? 'border-[#1b1c1a] bg-white ring-1 ring-[#1b1c1a]' : 'border-[#d1c4bd] bg-white/50'} p-4 rounded-lg flex flex-col items-center justify-center gap-1 transition-all">
                   <input type="radio" name="payment_method" value="bKash" ${checkoutFormData.paymentMethod === 'bKash' ? 'checked' : ''} class="accent-[#1b1c1a]"/>
                   <span class="font-label-interactive text-[14px] text-[#1b1c1a] font-semibold">bKash</span>
-                  <span class="font-body-sm text-[11px] text-[#80756f]">Auto-Verify</span>
-                </label>
-                
-                <label data-pay="Card" class="cursor-pointer border ${checkoutFormData.paymentMethod === 'Card' ? 'border-[#1b1c1a] bg-white ring-1 ring-[#1b1c1a]' : 'border-[#d1c4bd] bg-white/50'} p-4 rounded-lg flex flex-col items-center justify-center gap-1 transition-all">
-                  <input type="radio" name="payment_method" value="Card" ${checkoutFormData.paymentMethod === 'Card' ? 'checked' : ''} class="accent-[#1b1c1a]"/>
-                  <span class="font-label-interactive text-[14px] text-[#1b1c1a] font-semibold">Card</span>
-                  <span class="font-body-sm text-[11px] text-[#80756f]">Visa / MC</span>
+                  <span class="font-body-sm text-[11px] text-[#80756f]">Simulated wallet</span>
                 </label>
                 
                 <label data-pay="COD" class="cursor-pointer border ${checkoutFormData.paymentMethod === 'COD' ? 'border-[#1b1c1a] bg-white ring-1 ring-[#1b1c1a]' : 'border-[#d1c4bd] bg-white/50'} p-4 rounded-lg flex flex-col items-center justify-center gap-1 transition-all">
@@ -176,16 +170,8 @@ export function renderCheckoutView() {
                 <div class="bg-[#f3ded4]/40 border-l-3 border-[#785748] p-4 rounded-r text-[#4e4540] flex items-start gap-3 mt-1">
                   <span class="material-symbols-outlined text-[#785748] text-[20px]">info</span>
                   <div class="flex flex-col gap-1 font-body-sm text-[13px]">
-                    <span class="font-bold text-[#1b1c1a]">bKash Instant Gateway Active</span>
-                    <p>Selecting bKash will trigger an automated merchant prompt directly to your phone upon clicking 'Place Order'. Please confirm PIN within 120 seconds to secure your batch.</p>
-                  </div>
-                </div>
-              ` : checkoutFormData.paymentMethod === 'Card' ? `
-                <div class="bg-white p-4 rounded border border-[#d1c4bd] flex flex-col gap-3">
-                  <input class="border border-[#d1c4bd] p-2.5 rounded font-body-sm text-sm" placeholder="Card Number (4000 1234 5678 9010)" type="text"/>
-                  <div class="grid grid-cols-2 gap-2">
-                    <input class="border border-[#d1c4bd] p-2.5 rounded font-body-sm text-sm" placeholder="MM / YY" type="text"/>
-                    <input class="border border-[#d1c4bd] p-2.5 rounded font-body-sm text-sm" placeholder="CVC" type="text"/>
+                    <span class="font-bold text-[#1b1c1a]">bKash payment (simulated)</span>
+                    <p>After 'Place Order' a bKash window asks for your wallet number, a verification code and your PIN. Complete it within 120 seconds to confirm your reservation. No real money is charged.</p>
                   </div>
                 </div>
               ` : `

@@ -95,13 +95,19 @@ export function renderOrderSuccessModal() {
             <span class="font-bold text-[#1b1c1a] font-mono">${orderSuccessModal.orderId}</span>
           </div>
           <div class="flex justify-between">
-            <span class="text-[#80756f]">Delivery Window:</span>
-            <span class="font-medium text-[#1b1c1a]">${orderSuccessModal.timeWindow}</span>
+            <span class="text-[#80756f]">Delivery:</span>
+            <span class="font-medium text-[#1b1c1a] text-right">${orderSuccessModal.date} • ${orderSuccessModal.timeWindow}</span>
           </div>
           <div class="flex justify-between">
             <span class="text-[#80756f]">Payment Method:</span>
             <span class="font-medium text-[#1b1c1a]">${orderSuccessModal.method}</span>
           </div>
+          ${orderSuccessModal.trxId ? `
+            <div class="flex justify-between">
+              <span class="text-[#80756f]">bKash Transaction:</span>
+              <span class="font-bold text-[#1b1c1a] font-mono">${orderSuccessModal.trxId}</span>
+            </div>
+          ` : ''}
           <div class="flex justify-between items-center pt-2 border-t border-[#d1c4bd]/40">
             <span class="text-[#80756f]">Cold Transit Status:</span>
             <span class="text-[#785748] font-semibold flex items-center gap-1">

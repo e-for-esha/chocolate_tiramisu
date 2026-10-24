@@ -48,10 +48,74 @@ import {
 } from './components/modals.js';
 import { toggleCustomDropdown, closeAllCustomDropdowns, openDropdowns } from './components/customSelect.js';
 import { renderPreloader, syncPreloaderProgress } from './components/preloader.js';
+import { renderBkashModal, bindBkashModal, openBkash, isBkashOpen } from './components/bkashModal.js';
+import { generateOrderNumber, saveOrder } from './store/orders.js';
 import { findZone, findTimeWindow, normalizePhone } from './data/delivery.js';
 import { getFieldError, setFieldError, syncFieldError, shakeField, validateFields } from './formValidation.js';
 
 const root = document.getElementById('root');
+
+// The order waiting on the bKash window, if any
+let pendingOrder = null;
+
+function createOrderFromCheckout() {
+  const zone = findZone(checkoutFormData.zone);
+  const placedAt = new Date().toISOString();
+  return {
+    ...buildOrderDraft(),
+    number: generateOrderNumber(),
+    createdAt: placedAt,
+    email: checkoutFormData.email.trim(),
+    phone: checkoutFormData.phone,
+    recipientName: checkoutFormData.recipientName.trim(),
+    zoneId: zone.id,
+    zoneName: zone.name,
+    address: checkoutFormData.address.trim(),
+    instructions: checkoutFormData.instructions.trim(),
+    date: checkoutFormData.deliveryDate,
+    timeWindow: findTimeWindow(checkoutFormData.timeWindow).label,
+    method: checkoutFormData.paymentMethod,
+    paymentStatus: 'pending',
+    trxId: null,
+    status: 'placed',
+    events: [{ status: 'placed', at: placedAt }]
+  };
+}
+
+// Payment settled (bKash) or deferred (COD): confirm, save, celebrate, empty the tray
+function completeOrder(order, payment = null) {
+  const confirmedAt = new Date().toISOString();
+  order.status = 'confirmed';
+  order.events.push({ status: 'confirmed', at: confirmedAt });
+  if (payment) {
+    order.paymentStatus = 'paid';
+    order.trxId = payment.trxId;
+    order.wallet = payment.wallet.slice(0, 3) + '*****' + payment.wallet.slice(-3);
+  } else {
+    order.paymentStatus = 'due_on_delivery';
+  }
+  saveOrder(order);
+
+  confetti({
+    particleCount: 80,
+    spread: 70,
+    origin: { y: 0.6 },
+    colors: ['#785748', '#241913', '#f3bd7b', '#ffffff']
+  });
+
+  setOrderSuccessModal({
+    orderId: order.number,
+    date: order.date,
+    timeWindow: order.timeWindow,
+    method: order.method === 'COD' ? 'Cash on Delivery' : 'bKash (simulated)',
+    trxId: order.trxId
+  });
+
+  state.cart = [];
+  state.giftNote = '';
+  state.coupon = { code: '', percent: 0, applied: false };
+  renderApp();
+}
 
 function renderApp() {
   let mainContent = '';
@@ -94,12 +158,21 @@ function renderApp() {
       ${renderFooter()}
       ${renderWishlistModal()}
       ${renderOrderSuccessModal()}
+      ${renderBkashModal()}
       ${renderToast()}
     </div>
   `;
 
   attachEventHandlers();
-  document.body.classList.toggle('overflow-hidden', state.mobileMenuOpen || state.pageLoading);
+  bindBkashModal({
+    rerender: renderApp,
+    onPaid: (payment) => {
+      const order = pendingOrder;
+      pendingOrder = null;
+      if (order) completeOrder(order, payment);
+    }
+  });
+  document.body.classList.toggle('overflow-hidden', state.mobileMenuOpen || state.pageLoading || isBkashOpen());
   syncPreloaderProgress();
 }
 
@@ -464,33 +537,15 @@ function attachEventHandlers() {
         return;
       }
 
-      // Trigger celebratory confetti
-      confetti({
-        particleCount: 80,
-        spread: 70,
-        origin: { y: 0.6 },
-        colors: ['#785748', '#241913', '#f3bd7b', '#ffffff']
-      });
-
-      const order = {
-        ...buildOrderDraft(),
-        number: 'ESH-' + Math.floor(100000 + Math.random() * 900000),
-        date: checkoutFormData.deliveryDate,
-        timeWindow: findTimeWindow(checkoutFormData.timeWindow).label,
-        method: checkoutFormData.paymentMethod
-      };
-      setOrderSuccessModal({
-        orderId: order.number,
-        date: order.date,
-        timeWindow: order.timeWindow,
-        method: order.method
-      });
-
-      // Clear the tray and its gift extras
-      state.cart = [];
-      state.giftNote = '';
-      state.coupon = { code: '', percent: 0, applied: false };
-      renderApp();
+      const order = createOrderFromCheckout();
+      if (order.method === 'bKash') {
+        pendingOrder = order;
+        const totals = order.totals;
+        openBkash(state.currency === 'BDT' ? `৳${totals.totalBdt.toLocaleString()}` : `$${totals.totalUsd.toFixed(2)}`);
+        renderApp();
+      } else {
+        completeOrder(order);
+      }
     });
   }
 
