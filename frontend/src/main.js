@@ -48,6 +48,8 @@ import {
 } from './components/modals.js';
 import { toggleCustomDropdown, closeAllCustomDropdowns, openDropdowns } from './components/customSelect.js';
 import { renderPreloader, syncPreloaderProgress } from './components/preloader.js';
+import { findZone, findTimeWindow, normalizePhone } from './data/delivery.js';
+import { getFieldError, setFieldError, syncFieldError, shakeField, validateFields } from './formValidation.js';
 
 const root = document.getElementById('root');
 
@@ -414,6 +416,18 @@ function attachEventHandlers() {
   bindInput('checkout-date', 'deliveryDate');
   bindInput('checkout-timewindow', 'timeWindow');
 
+  const checkoutFields = ['checkout-email', 'checkout-phone', 'checkout-name', 'checkout-address', 'checkout-date']
+    .map(id => document.getElementById(id))
+    .filter(Boolean);
+  checkoutFields.forEach(field => field.addEventListener('input', () => syncFieldError(field)));
+
+  const phoneInput = document.getElementById('checkout-phone');
+  phoneInput?.addEventListener('blur', () => {
+    phoneInput.value = normalizePhone(phoneInput.value);
+    setCheckoutField('phone', phoneInput.value);
+    syncFieldError(phoneInput);
+  });
+
   // Checkout payment method
   document.querySelectorAll('[data-pay]').forEach(label => {
     label.addEventListener('click', () => {
@@ -441,6 +455,15 @@ function attachEventHandlers() {
         return;
       }
 
+      if (phoneInput) {
+        phoneInput.value = normalizePhone(phoneInput.value);
+        setCheckoutField('phone', phoneInput.value);
+      }
+      if (!validateFields(checkoutFields)) {
+        showToast('Please complete the highlighted delivery details');
+        return;
+      }
+
       // Trigger celebratory confetti
       confetti({
         particleCount: 80,
@@ -453,7 +476,7 @@ function attachEventHandlers() {
         ...buildOrderDraft(),
         number: 'ESH-' + Math.floor(100000 + Math.random() * 900000),
         date: checkoutFormData.deliveryDate,
-        timeWindow: checkoutFormData.timeWindow,
+        timeWindow: findTimeWindow(checkoutFormData.timeWindow).label,
         method: checkoutFormData.paymentMethod
       };
       setOrderSuccessModal({
@@ -633,35 +656,6 @@ function attachEventHandlers() {
     passwordInput?.addEventListener('input', scheduleConfirmMatchCheck);
     confirmPasswordInput?.addEventListener('input', scheduleConfirmMatchCheck);
 
-    const getFieldError = (field) => {
-      if (field.validity.valueMissing) return 'This field is required.';
-      if (field.validity.customError) return field.validationMessage;
-      if (field.validity.typeMismatch) return 'Enter a valid email address.';
-      if (field.validity.tooShort) return `Use at least ${field.minLength} characters.`;
-      return field.validationMessage || 'Please check this field.';
-    };
-
-    const setFieldError = (field, message) => {
-      const errorEl = document.getElementById(`${field.id}-error`);
-      field.classList.toggle('is-invalid', !!message);
-      if (message) {
-        field.setAttribute('aria-invalid', 'true');
-      } else {
-        field.removeAttribute('aria-invalid');
-      }
-      if (errorEl) {
-        errorEl.textContent = message;
-        errorEl.classList.toggle('hidden', !message);
-      }
-    };
-
-    // refresh a field's label only after it has already failed once
-    const syncFieldError = (field) => {
-      field.classList.remove('field-shake');
-      if (!field.classList.contains('is-invalid')) return;
-      setFieldError(field, field.checkValidity() ? '' : getFieldError(field));
-    };
-
     authForm.querySelectorAll('input').forEach((field) => {
       field.addEventListener('input', () => syncFieldError(field));
     });
@@ -685,9 +679,7 @@ function attachEventHandlers() {
 
       if (invalidFields.length) {
         invalidFields.forEach((field) => {
-          field.classList.remove('field-shake');
-          void field.offsetWidth; // restart the animation
-          field.classList.add('field-shake');
+          shakeField(field);
           setFieldError(field, field === confirmPasswordInput && confirmMismatch
             ? 'Passwords do not match.'
             : getFieldError(field));
@@ -778,17 +770,9 @@ function attachEventHandlers() {
 
       if (selectId === 'checkout-zone') {
         checkoutFormData.zone = val;
-        // Adjust shipping fee based on selected zone
-        if (val.includes('$7.00')) {
-          state.deliveryFeeUsd = 7.00;
-          state.deliveryFeeBdt = 680;
-        } else if (val.includes('$6.00')) {
-          state.deliveryFeeUsd = 6.00;
-          state.deliveryFeeBdt = 580;
-        } else {
-          state.deliveryFeeUsd = 5.00;
-          state.deliveryFeeBdt = 480;
-        }
+        const zone = findZone(val);
+        state.deliveryFeeBdt = zone.feeBdt;
+        state.deliveryFeeUsd = zone.feeUsd;
       } else if (selectId === 'checkout-timewindow') {
         checkoutFormData.timeWindow = val;
       } else if (selectId === 'auth-city') {

@@ -1,29 +1,25 @@
 import { state, getCartTotals } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
 import { renderBoxDetails, escapeHtml, ribbonName } from '../utils.js';
+import { ZONES, TIME_WINDOWS, deliveryDateRange, BD_PHONE_PATTERN } from '../data/delivery.js';
 
-export const ZONE_OPTIONS = [
-  { value: 'Gulshan / Banani (Chilled Express - $5.00)', label: 'Gulshan / Banani (Chilled Express - $5.00)', subtext: 'Chilled Express • 4°C Vault' },
-  { value: 'Dhanmondi / Lalmatia (Chilled Express - $5.00)', label: 'Dhanmondi / Lalmatia (Chilled Express - $5.00)', subtext: 'Chilled Express • 4°C Vault' },
-  { value: 'Uttara Sector 1-13 (Chilled Van - $7.00)', label: 'Uttara Sector 1-13 (Chilled Van - $7.00)', subtext: 'Chilled Van • Temperature-Controlled' },
-  { value: 'Baridhara Diplomatic Zone (Priority Chilled - $6.00)', label: 'Baridhara Diplomatic Zone (Priority Chilled - $6.00)', subtext: 'Priority Chilled • Direct Courier' }
-];
+const zoneOptions = () => ZONES.map(z => ({
+  value: z.id,
+  label: z.name,
+  subtext: `${z.service} • ৳${z.feeBdt} / $${z.feeUsd.toFixed(2)}`
+}));
 
-export const TIME_OPTIONS = [
-  { value: 'Morning Batch (10:00 AM - 1:00 PM)', label: 'Morning Batch (10:00 AM - 1:00 PM)', subtext: 'Fresh from dawn baking' },
-  { value: 'Afternoon Batch (2:00 PM - 5:00 PM)', label: 'Afternoon Batch (2:00 PM - 5:00 PM)', subtext: 'Post-meridian cold dispatch' },
-  { value: 'Evening Chilled Dispatch (6:00 PM - 9:00 PM)', label: 'Evening Chilled Dispatch (6:00 PM - 9:00 PM)', subtext: 'Dinner salon service' }
-];
+const timeOptions = () => TIME_WINDOWS.map(w => ({ value: w.id, label: w.label, subtext: w.subtext }));
 
 export let checkoutFormData = {
-  email: 'connoisseur@domain.com',
-  phone: '+880 1700 000000',
-  recipientName: 'Giancarlo Rossi',
-  zone: 'Gulshan / Banani (Chilled Express - $5.00)',
-  address: 'House 42, Road 11, Block D',
-  instructions: 'Ring doorbell twice, keep away from direct sunlight during drop-off...',
-  deliveryDate: '2026-10-06',
-  timeWindow: 'Morning Batch (10:00 AM - 1:00 PM)',
+  email: '',
+  phone: '',
+  recipientName: '',
+  zone: ZONES[0].id,
+  address: '',
+  instructions: '',
+  deliveryDate: '',
+  timeWindow: TIME_WINDOWS[0].id,
   paymentMethod: 'bKash'
 };
 
@@ -34,6 +30,7 @@ export function setCheckoutField(field, value) {
 export function renderCheckoutView() {
   const totals = getCartTotals();
   const isBdt = state.currency === 'BDT';
+  const dates = deliveryDateRange();
 
   const subtotalStr = isBdt ? `৳${totals.subtotalBdt.toLocaleString()}` : `$${totals.subtotalUsd.toFixed(2)}`;
   const shippingStr = totals.isFreeDelivery ? 'Free' : (isBdt ? `৳${totals.shippingBdt}` : `$${totals.shippingUsd.toFixed(2)}`);
@@ -79,12 +76,14 @@ export function renderCheckoutView() {
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="flex flex-col gap-1.5">
-                  <label class="font-label-interactive text-[13px] text-[#4e4540]">Email Address</label>
-                  <input id="checkout-email" value="${checkoutFormData.email}" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px]" placeholder="connoisseur@domain.com" type="email"/>
+                  <label for="checkout-email" class="font-label-interactive text-[13px] text-[#4e4540]">Email Address</label>
+                  <input id="checkout-email" value="${escapeHtml(checkoutFormData.email)}" required autocomplete="email" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px]" placeholder="you@example.com" type="email"/>
+                  <p id="checkout-email-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
                 </div>
                 <div class="flex flex-col gap-1.5">
-                  <label class="font-label-interactive text-[13px] text-[#4e4540]">Phone Number</label>
-                  <input id="checkout-phone" value="${checkoutFormData.phone}" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px]" placeholder="+880 1700 000000" type="tel"/>
+                  <label for="checkout-phone" class="font-label-interactive text-[13px] text-[#4e4540]">Phone Number</label>
+                  <input id="checkout-phone" value="${escapeHtml(checkoutFormData.phone)}" required autocomplete="tel" inputmode="tel" pattern="${BD_PHONE_PATTERN}" data-pattern-message="Enter a Bangladeshi mobile number, e.g. 01712345678." class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px]" placeholder="01712345678" type="tel"/>
+                  <p id="checkout-phone-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
                 </div>
               </div>
             </div>
@@ -97,25 +96,27 @@ export function renderCheckoutView() {
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="flex flex-col gap-1.5">
-                  <label class="font-label-interactive text-[13px] text-[#4e4540]">Recipient Full Name</label>
-                  <input id="checkout-name" value="${checkoutFormData.recipientName}" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px]" placeholder="E.g. Giancarlo Rossi" type="text"/>
+                  <label for="checkout-name" class="font-label-interactive text-[13px] text-[#4e4540]">Recipient Full Name</label>
+                  <input id="checkout-name" value="${escapeHtml(checkoutFormData.recipientName)}" required minlength="2" autocomplete="name" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px]" placeholder="Full name" type="text"/>
+                  <p id="checkout-name-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
                 </div>
                 <div class="flex flex-col gap-1.5">
                   <label class="font-label-interactive text-[13px] text-[#4e4540]">Delivery Zone</label>
                   ${renderCustomSelect({
                     id: 'checkout-zone',
                     selectedValue: checkoutFormData.zone,
-                    options: ZONE_OPTIONS
+                    options: zoneOptions()
                   })}
                 </div>
               </div>
               <div class="flex flex-col gap-1.5">
-                <label class="font-label-interactive text-[13px] text-[#4e4540]">Street Address &amp; Apt/Suite</label>
-                <input id="checkout-address" value="${checkoutFormData.address}" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px] shadow-xs" placeholder="House 42, Road 11, Block D" type="text"/>
+                <label for="checkout-address" class="font-label-interactive text-[13px] text-[#4e4540]">Street Address &amp; Apt/Suite</label>
+                <input id="checkout-address" value="${escapeHtml(checkoutFormData.address)}" required minlength="5" autocomplete="street-address" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px] shadow-xs" placeholder="House 42, Road 11, Block D" type="text"/>
+                <p id="checkout-address-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
               </div>
               <div class="flex flex-col gap-1.5">
-                <label class="font-label-interactive text-[13px] text-[#4e4540]">Special Delivery Instructions (Optional)</label>
-                <textarea id="checkout-instructions" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px] resize-none shadow-xs" rows="2" placeholder="Ring doorbell twice, keep away from direct sunlight during drop-off...">${checkoutFormData.instructions}</textarea>
+                <label for="checkout-instructions" class="font-label-interactive text-[13px] text-[#4e4540]">Special Delivery Instructions (Optional)</label>
+                <textarea id="checkout-instructions" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px] resize-none shadow-xs" rows="2" maxlength="300" placeholder="Ring doorbell twice, keep away from direct sunlight...">${escapeHtml(checkoutFormData.instructions)}</textarea>
               </div>
             </div>
 
@@ -127,15 +128,16 @@ export function renderCheckoutView() {
               </div>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="flex flex-col gap-1.5">
-                  <label class="font-label-interactive text-[13px] text-[#4e4540]">Preferred Date</label>
-                  <input id="checkout-date" value="${checkoutFormData.deliveryDate}" class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px] shadow-xs" type="date"/>
+                  <label for="checkout-date" class="font-label-interactive text-[13px] text-[#4e4540]">Preferred Date</label>
+                  <input id="checkout-date" value="${escapeHtml(checkoutFormData.deliveryDate)}" required min="${dates.min}" max="${dates.max}" data-range-message="Choose a date between tomorrow and two weeks from today." class="bg-white border border-[#d1c4bd] focus:border-[#1b1c1a] px-4 py-2.5 rounded text-[#1b1c1a] outline-none font-body-md text-[14px] shadow-xs" type="date"/>
+                  <p id="checkout-date-error" class="field-error hidden font-body-sm text-[12px]" role="alert"></p>
                 </div>
                 <div class="flex flex-col gap-1.5">
                   <label class="font-label-interactive text-[13px] text-[#4e4540]">Time Window</label>
                   ${renderCustomSelect({
                     id: 'checkout-timewindow',
                     selectedValue: checkoutFormData.timeWindow,
-                    options: TIME_OPTIONS
+                    options: timeOptions()
                   })}
                 </div>
               </div>

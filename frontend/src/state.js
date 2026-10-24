@@ -22,7 +22,6 @@ export const state = {
   },
   giftNote: '',
   ribbonColor: '#241913',
-  selectedDeliveryZone: 'Gulshan / Banani (Chilled Express - ৳480 / $5.00)',
   deliveryFeeBdt: 480,
   deliveryFeeUsd: 5.00,
   deliveryFeeEur: 5.00,
