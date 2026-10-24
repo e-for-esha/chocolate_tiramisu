@@ -17,6 +17,9 @@ import {
   FIRST_LOAD_MS,
   showToast,
   buildOrderDraft,
+  saveGift,
+  setCartZone,
+  loadCart,
   setUser
 } from './state.js';
 import { cachedProduct, fetchProduct, loadFeatured, loadBoxOptions } from './store/catalog.js';
@@ -374,6 +377,7 @@ function attachEventHandlers() {
   if (giftTextarea) {
     giftTextarea.addEventListener('input', (e) => {
       state.giftNote = e.target.value;
+      state.giftNoteDirty = true;
       const preview = document.getElementById('live-gift-note-text');
       if (preview) {
         preview.textContent = `"${e.target.value || 'Your personal calligraphy message will appear here...'}"`;
@@ -385,7 +389,7 @@ function attachEventHandlers() {
   const saveGiftBtn = document.getElementById('save-gift-note-btn');
   if (saveGiftBtn) {
     saveGiftBtn.addEventListener('click', () => {
-      showToast('Handwritten Calligraphy Note saved for packaging');
+      saveGift();
     });
   }
 
@@ -394,6 +398,7 @@ function attachEventHandlers() {
     btn.addEventListener('click', () => {
       state.ribbonColor = btn.getAttribute('data-ribbon');
       renderApp();
+      saveGift('Ribbon colour updated');
     });
   });
 
@@ -969,9 +974,7 @@ function attachEventHandlers() {
 
       if (selectId === 'checkout-zone') {
         checkoutFormData.zone = val;
-        const zone = findZone(val);
-        state.deliveryFeeBdt = zone.feeBdt;
-        state.deliveryFeeUsd = zone.feeUsd;
+        setCartZone(val);
       } else if (selectId === 'checkout-timewindow') {
         checkoutFormData.timeWindow = val;
       } else if (selectId === 'auth-city') {
@@ -1050,4 +1053,5 @@ subscribe(() => {
 startPageLoad(FIRST_LOAD_MS);
 renderApp();
 Promise.all([loadFeatured(), loadBoxOptions()]).then(renderApp);
+loadCart();
 refreshCatalog();

@@ -1,5 +1,5 @@
 import { loadUser, saveUser } from './store/session.js';
-import { findVoucher } from './data/vouchers.js';
+import { api, query } from './api.js';
 
 const VALID_PAGES = ['home', 'menu', 'cart', 'checkout', 'account', 'build-box', 'gallery', 'contact', 'track',
   'delivery', 'allergens', 'gifting', 'masterclasses', 'privacy', 'terms', 'admin'];
@@ -19,15 +19,12 @@ export const state = {
   cart: [
   ],
   wishlist: [],
-  coupon: {
-    code: '',
-    percent: 0,
-    applied: false
-  },
+  cartTotals: null, // from the API
+  cartZone: '', // delivery zone the totals are priced for
+  coupon: { code: '', applied: false },
   giftNote: '',
+  giftNoteDirty: false, // typed but not yet saved
   ribbonColor: '#241913',
-  deliveryFeeBdt: 480,
-  deliveryFeeUsd: 5.00,
   user: loadUser(), // { name, email, city, phone, address }
   freeShippingThresholdBdt: 3500,
   freeShippingThresholdUsd: 85,
@@ -158,110 +155,96 @@ export function toggleWishlist(product) {
   notify();
 }
 
-export function addToCart(product, qty = 1) {
-  // Custom boxes are one-offs, so they never merge into an existing line
-  const existing = !product.boxConfig && state.cart.find(item => item.productId === product.id);
-  if (existing) {
-    existing.quantity += qty;
-  } else {
-    state.cart.push({
-      id: 'cart-' + Date.now(),
-      productId: product.id,
-      name: product.name,
-      edition: product.edition,
-      subtitle: `${product.weight} • Artisanal Reserve`,
-      priceUsd: product.priceUsd,
-      priceBdt: product.priceBdt || 1650,
-      quantity: qty,
-      image: product.image,
-      boxConfig: product.boxConfig ? structuredClone(product.boxConfig) : null
-    });
+// --- Tray (cart) — the API owns lines, prices and totals ---------------------
+
+const EMPTY_TOTALS = {
+  itemsCount: 0, subtotalBdt: 0, subtotalUsd: 0, discountBdt: 0, discountUsd: 0,
+  shippingBdt: 0, shippingUsd: 0, totalBdt: 0, totalUsd: 0, isFreeDelivery: false,
+  freeDeliveryThresholdBdt: 3500, freeDeliveryThresholdUsd: 85,
+  amountAwayBdt: 3500, amountAwayUsd: 85, progressPercent: 0
+};
+
+export function applyCart(cart) {
+  state.cart = cart.items;
+  state.cartTotals = cart.totals;
+  state.ribbonColor = cart.ribbonColor;
+  // Keep a note being typed; take the server's once it has been saved
+  if (!state.giftNoteDirty) state.giftNote = cart.giftNote;
+  state.coupon = { code: cart.voucherCode || '', applied: !!cart.voucherCode };
+  state.freeShippingThresholdBdt = cart.totals.freeDeliveryThresholdBdt;
+  state.freeShippingThresholdUsd = cart.totals.freeDeliveryThresholdUsd;
+}
+
+// Run a cart request, apply the returned cart, toast success or the API's error
+async function cartRequest(promise, successMessage) {
+  try {
+    const data = await promise;
+    applyCart(data.cart);
+    if (successMessage) showToast(successMessage);
+    notify();
+    return true;
+  } catch (err) {
+    showToast(err.message);
+    return false;
   }
-  showToast(`Added "${product.name}" to Atelier Tray`);
-  notify();
+}
+
+export function setCartZone(zoneId) {
+  state.cartZone = zoneId;
+  return loadCart();
+}
+
+export function loadCart() {
+  return cartRequest(api.get('/cart' + query({ zone: state.cartZone })));
+}
+
+const withZone = path => path + query({ zone: state.cartZone });
+
+// product: a catalog product, or { boxConfig, name } for a custom tasting box
+export function addToCart(product, qty = 1) {
+  const body = product.boxConfig ? { box: product.boxConfig, quantity: qty } : { productId: product.id, quantity: qty };
+  return cartRequest(api.post(withZone('/cart/items'), body), `Added "${product.name}" to Atelier Tray`);
 }
 
 export function updateCartQuantity(cartItemId, delta) {
-  const item = state.cart.find(i => i.id === cartItemId);
-  if (!item) return;
-  item.quantity += delta;
-  if (item.quantity <= 0) {
-    state.cart = state.cart.filter(i => i.id !== cartItemId);
-    showToast('Item removed from Tray');
-  }
-  notify();
+  const item = state.cart.find(i => String(i.id) === String(cartItemId));
+  if (!item) return Promise.resolve(false);
+  const quantity = Math.max(0, item.quantity + delta);
+  return cartRequest(api.patch(withZone(`/cart/items/${item.id}`), { quantity }), quantity === 0 ? 'Item removed from Tray' : '');
 }
 
 export function removeCartItem(cartItemId) {
-  state.cart = state.cart.filter(i => i.id !== cartItemId);
-  showToast('Item removed from Tray');
-  notify();
+  return cartRequest(api.delete(withZone(`/cart/items/${cartItemId}`)), 'Item removed from Tray');
 }
 
 export function applyCoupon(code) {
-  const voucher = findVoucher(code);
-  if (!voucher) {
-    showToast('Invalid voucher code. Try WELCOME10 or ESHA2025');
-  } else if (voucher.type === 'percent') {
-    state.coupon = { code: voucher.code, percent: voucher.percent, applied: true };
-    showToast(`Coupon ${voucher.code} applied! (${voucher.percent}% discount)`);
-  } else {
-    state.coupon = { code: voucher.code, percent: 0, discountFixedBdt: voucher.amountBdt, discountFixedUsd: voucher.amountUsd, applied: true };
-    showToast(`Voucher ${voucher.code} applied! ($${voucher.amountUsd} / ৳${voucher.amountBdt} off)`);
+  const clean = (code || '').trim();
+  if (!clean) {
+    showToast('Enter a voucher code first');
+    return Promise.resolve(false);
   }
-  notify();
+  return cartRequest(api.post(withZone('/cart/voucher'), { code: clean }), `Voucher ${clean.toUpperCase()} applied`);
 }
 
 export function removeCoupon() {
-  state.coupon = { code: '', percent: 0, discountFixed: 0, applied: false };
-  showToast('Coupon removed');
-  notify();
+  return cartRequest(api.delete(withZone('/cart/voucher')), 'Coupon removed');
 }
 
+export async function saveGift(message = 'Handwritten Calligraphy Note saved for packaging') {
+  const ok = await cartRequest(
+    api.put(withZone('/cart/gift'), { giftNote: state.giftNote, ribbonColor: state.ribbonColor }), message);
+  if (ok) state.giftNoteDirty = false;
+  return ok;
+}
+
+// Totals as the views expect them (computed by the API)
 export function getCartTotals() {
-  const totalItemsCount = state.cart.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotalBdt = state.cart.reduce((sum, item) => sum + (item.priceBdt * item.quantity), 0);
-  const subtotalUsd = state.cart.reduce((sum, item) => sum + (item.priceUsd * item.quantity), 0);
-  
-  let discountBdt = 0;
-  let discountUsd = 0;
-  if (state.coupon.applied) {
-    if (state.coupon.percent) {
-      discountBdt = Math.round(subtotalBdt * (state.coupon.percent / 100));
-      discountUsd = Math.round(subtotalUsd * (state.coupon.percent / 100));
-    } else if (state.coupon.discountFixedBdt) {
-      discountBdt = state.coupon.discountFixedBdt;
-      discountUsd = state.coupon.discountFixedUsd;
-    }
-  }
-
-  const isFreeDelivery = subtotalBdt >= state.freeShippingThresholdBdt;
-  const shippingBdt = isFreeDelivery ? 0 : state.deliveryFeeBdt;
-  const shippingUsd = isFreeDelivery ? 0 : state.deliveryFeeUsd;
-
-  const totalBdt = Math.max(0, subtotalBdt - discountBdt + shippingBdt);
-  const totalUsd = Math.max(0, subtotalUsd - discountUsd + shippingUsd);
-  const amountAwayBdt = Math.max(0, state.freeShippingThresholdBdt - subtotalBdt);
-  const progressPercent = Math.min(100, Math.round((subtotalBdt / state.freeShippingThresholdBdt) * 100));
-
-  return {
-    totalItemsCount,
-    subtotalBdt,
-    subtotalUsd,
-    discountBdt,
-    discountUsd,
-    shippingBdt,
-    shippingUsd,
-    totalBdt,
-    totalUsd,
-    isFreeDelivery,
-    amountAwayBdt,
-    progressPercent
-  };
+  const t = state.cartTotals || EMPTY_TOTALS;
+  return { ...t, totalItemsCount: t.itemsCount };
 }
 
-// Everything the order needs from the tray: lines (with box details),
-// gift note, ribbon, voucher and totals. Checkout adds contact/delivery.
+// Lines, gift note, ribbon, voucher and totals for the local order flow.
+// Replaced by POST /api/orders in the checkout step.
 export function buildOrderDraft() {
   return {
     items: state.cart.map(item => ({

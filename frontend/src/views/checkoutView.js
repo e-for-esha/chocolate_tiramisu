@@ -1,4 +1,4 @@
-import { state, getCartTotals } from '../state.js';
+import { state, getCartTotals, setCartZone } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
 import { renderBoxDetails, escapeHtml, ribbonName } from '../utils.js';
 import { ZONES, TIME_WINDOWS, deliveryDateRange, BD_PHONE_PATTERN, findZone } from '../data/delivery.js';
@@ -44,8 +44,7 @@ function prefillFromUser() {
     if (address.zoneId) {
       const zone = findZone(address.zoneId);
       checkoutFormData.zone = zone.id;
-      state.deliveryFeeBdt = zone.feeBdt;
-      state.deliveryFeeUsd = zone.feeUsd;
+      setCartZone(zone.id);
     }
     if (address.windowId) checkoutFormData.timeWindow = address.windowId;
     checkoutFormData.prefilled = true;

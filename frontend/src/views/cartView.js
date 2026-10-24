@@ -57,7 +57,7 @@ export function renderCartView() {
             <div class="flex items-center gap-2.5">
               <span class="material-symbols-outlined text-[#785748] text-[22px]">local_shipping</span>
               <span class="font-display-hero text-[18px] md:text-[20px] text-[#1b1c1a]">
-                ${totals.isFreeDelivery ? 'Complimentary chilled cold-chain dispatch unlocked!' : `You are ${isBdt ? `৳${totals.amountAwayBdt}` : `$${Math.max(0, state.freeShippingThresholdUsd - totals.subtotalUsd)}`} away from free chilled dispatch`}
+                ${totals.isFreeDelivery ? 'Complimentary chilled cold-chain dispatch unlocked!' : `You are ${isBdt ? `৳${totals.amountAwayBdt}` : `$${totals.amountAwayUsd}`} away from free chilled dispatch`}
               </span>
             </div>
             <span class="font-label-interactive text-[13px] text-[#785748] font-semibold">Complimentary at ${thresholdStr}</span>
