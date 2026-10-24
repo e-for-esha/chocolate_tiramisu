@@ -1,5 +1,6 @@
-import { state } from '../state.js';
-import { PRODUCTS } from '../data/products.js';
+import { state, notify } from '../state.js';
+import { catalog, loadCatalog } from '../store/catalog.js';
+import { formatProductPrice, escapeHtml } from '../utils.js';
 
 export let menuFilterState = {
   searchQuery: '',
@@ -13,11 +14,27 @@ export let menuFilterState = {
   page: 1
 };
 
+let reloadTimer = null;
+
+// Fetch the current page of results; typing in search waits for a short pause
+export function refreshCatalog({ debounce = false } = {}) {
+  clearTimeout(reloadTimer);
+  const run = () => loadCatalog(menuFilterState).then(notify);
+  if (debounce) {
+    reloadTimer = setTimeout(run, 250);
+  } else {
+    run();
+  }
+}
+
 export function setMenuFilter(updates) {
   if (!Object.hasOwn(updates, 'page') && Object.keys(updates).some(key => key !== 'filtersOpen')) {
     menuFilterState.page = 1;
   }
   Object.assign(menuFilterState, updates);
+  if (Object.keys(updates).some(key => key !== 'filtersOpen')) {
+    refreshCatalog({ debounce: Object.hasOwn(updates, 'searchQuery') });
+  }
 }
 
 export function resetMenuFilters() {
@@ -32,73 +49,24 @@ export function resetMenuFilters() {
     filtersOpen: false,
     page: 1
   };
+  refreshCatalog();
 }
 
 export function renderMenuView() {
   const isBdt = state.currency === 'BDT';
-
-  // Filter products based on state
-  const filtered = PRODUCTS.filter(prod => {
-    // Search query
-    if (menuFilterState.searchQuery) {
-      const q = menuFilterState.searchQuery.toLowerCase();
-      const matchName = prod.name.toLowerCase().includes(q);
-      const matchDesc = prod.description.toLowerCase().includes(q);
-      const matchFlavor = prod.flavorNotes.some(f => f.toLowerCase().includes(q));
-      if (!matchName && !matchDesc && !matchFlavor) return false;
-    }
-
-    // Category
-    if (menuFilterState.category !== 'all') {
-      if (prod.category !== menuFilterState.category) return false;
-    }
-
-    // Flavor notes
-    if (menuFilterState.selectedFlavors.length > 0) {
-      const hasAnyFlavor = menuFilterState.selectedFlavors.some(f => prod.flavorNotes.includes(f));
-      if (!hasAnyFlavor) return false;
-    }
-
-    // Portion
-    if (menuFilterState.selectedSize !== 'all') {
-      if (prod.portion !== menuFilterState.selectedSize) return false;
-    }
-
-    // Budget
-    if (menuFilterState.selectedBudget === 'under35' && prod.price >= 35) return false;
-    if (menuFilterState.selectedBudget === '35to70' && (prod.price < 35 || prod.price > 70)) return false;
-    if (menuFilterState.selectedBudget === 'above70' && prod.price <= 70) return false;
-
-    // Dietary
-    if (menuFilterState.dietary.length > 0) {
-      const matchesAllDietary = menuFilterState.dietary.every(d => prod.dietary.includes(d));
-      if (!matchesAllDietary) return false;
-    }
-
-    return true;
-  });
-
-  const sorted = [...filtered].sort((a, b) => {
-    if (menuFilterState.sortBy === 'price-asc') return a.price - b.price;
-    if (menuFilterState.sortBy === 'price-desc') return b.price - a.price;
-    if (menuFilterState.sortBy === 'rating') return b.rating - a.rating;
-    return PRODUCTS.indexOf(a) - PRODUCTS.indexOf(b);
-  });
-
   const pageSize = 12;
-  const pageCount = Math.ceil(sorted.length / pageSize);
-  const currentPage = Math.min(menuFilterState.page, pageCount || 1);
-  const firstResult = sorted.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
-  const lastResult = Math.min(currentPage * pageSize, sorted.length);
-  const paginated = sorted.slice(firstResult - 1, lastResult);
+  const { items: paginated, total, pageCount, page: currentPage } = catalog;
+  const firstResult = total === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const lastResult = Math.min(currentPage * pageSize, total);
+  const showSkeleton = !catalog.loaded && !catalog.error;
 
-  const featured = PRODUCTS.find(product => product.id === 'piedmont-hazelnut') || PRODUCTS[0];
-  const featuredPrice = isBdt ? `৳${featured.priceBdt.toLocaleString()}` : `$${Math.round(featured.price * 0.9)}`;
+  const featured = catalog.featured.find(product => product.id === 'piedmont-hazelnut') || catalog.featured[0];
 
   return `
     <div class="flex flex-col w-full">
       
       <!-- Seasonal Feature -->
+      ${featured ? `
       <section class="w-full px-4 pt-5 md:px-8 lg:px-16">
         <div class="mx-auto grid max-w-7xl overflow-hidden rounded-xl bg-[#241913] text-white md:grid-cols-[1.05fr_0.95fr]">
           <div class="order-last flex flex-col items-start justify-center gap-5 px-6 py-8 md:order-first md:px-10 md:py-12 lg:px-12">
@@ -113,7 +81,7 @@ export function renderMenuView() {
                 ${featured.rating} (${featured.reviews} reviews)
               </span>
               <span>${featured.weight}</span>
-              <span class="font-semibold text-white">${featuredPrice}</span>
+              <span class="font-semibold text-white">${formatProductPrice(featured, state.currency)}</span>
             </div>
             <button data-add-id="${featured.id}" class="min-h-11 rounded bg-[#fcf9f6] px-6 py-3 font-label-interactive text-[13px] text-[#1b1c1a] transition-colors hover:bg-[#fed0bd] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white" type="button">
               Add seasonal batch
@@ -125,6 +93,7 @@ export function renderMenuView() {
           </div>
         </div>
       </section>
+      ` : ''}
 
       <!-- Main Catalog Workspace -->
       <section class="w-full px-4 py-10 md:px-8 md:py-14 lg:px-16">
@@ -140,7 +109,7 @@ export function renderMenuView() {
               <div class="relative min-w-0 flex-1">
                 <label class="sr-only" for="catalog-search">Search creations</label>
                 <span class="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[20px] text-[#80756f]" aria-hidden="true">search</span>
-                <input id="catalog-search" value="${menuFilterState.searchQuery}" class="min-h-12 w-full rounded-lg border border-[#d1c4bd] bg-white pl-10 pr-4 font-body-md text-[14px] text-[#1b1c1a] transition-colors placeholder:text-[#80756f] focus:border-[#785748] focus:outline-none focus:ring-2 focus:ring-[#785748]/20" placeholder="Search flavor, ingredient, or name" type="search" autocomplete="off" />
+                <input id="catalog-search" value="${escapeHtml(menuFilterState.searchQuery)}" class="min-h-12 w-full rounded-lg border border-[#d1c4bd] bg-white pl-10 pr-4 font-body-md text-[14px] text-[#1b1c1a] transition-colors placeholder:text-[#80756f] focus:border-[#785748] focus:outline-none focus:ring-2 focus:ring-[#785748]/20" placeholder="Search flavor, ingredient, or name" type="search" autocomplete="off" />
               </div>
               <label class="flex shrink-0 items-center gap-2 font-label-interactive text-[12px] font-semibold text-[#4e4540]" for="catalog-sort">
                 Sort by
@@ -188,13 +157,13 @@ export function renderMenuView() {
                     <input type="radio" name="budget-filter" value="all" class="accent-[#241913]" ${menuFilterState.selectedBudget === 'all' ? 'checked' : ''}/> Any price
                   </label>
                   <label class="flex min-h-8 cursor-pointer items-center gap-2.5 text-[#1b1c1a]">
-                    <input type="radio" name="budget-filter" value="under35" class="accent-[#241913]" ${menuFilterState.selectedBudget === 'under35' ? 'checked' : ''}/> Under ${isBdt ? '৳1,400' : '$32'}
+                    <input type="radio" name="budget-filter" value="under1400" class="accent-[#241913]" ${menuFilterState.selectedBudget === 'under1400' ? 'checked' : ''}/> Under ${isBdt ? '৳1,400' : '$32'}
                   </label>
                   <label class="flex min-h-8 cursor-pointer items-center gap-2.5 text-[#1b1c1a]">
-                    <input type="radio" name="budget-filter" value="35to70" class="accent-[#241913]" ${menuFilterState.selectedBudget === '35to70' ? 'checked' : ''}/> ${isBdt ? '৳1,400–৳2,800' : '$32–$63'}
+                    <input type="radio" name="budget-filter" value="1400to2800" class="accent-[#241913]" ${menuFilterState.selectedBudget === '1400to2800' ? 'checked' : ''}/> ${isBdt ? '৳1,400–৳2,800' : '$32–$63'}
                   </label>
                   <label class="flex min-h-8 cursor-pointer items-center gap-2.5 text-[#1b1c1a]">
-                    <input type="radio" name="budget-filter" value="above70" class="accent-[#241913]" ${menuFilterState.selectedBudget === 'above70' ? 'checked' : ''}/> Over ${isBdt ? '৳2,800' : '$63'}
+                    <input type="radio" name="budget-filter" value="over2800" class="accent-[#241913]" ${menuFilterState.selectedBudget === 'over2800' ? 'checked' : ''}/> Over ${isBdt ? '৳2,800' : '$63'}
                   </label>
                 </div>
               </fieldset>
@@ -253,9 +222,18 @@ export function renderMenuView() {
 
           <div id="catalog-results" class="scroll-mt-24 flex flex-col gap-4">
             <div class="flex items-center justify-between gap-3">
-              <p class="font-body-sm text-[13px] text-[#4e4540]" aria-live="polite">${sorted.length ? `Showing ${firstResult}–${lastResult} of ${sorted.length} ${sorted.length === 1 ? 'creation' : 'creations'}` : 'No creations'}</p>
+              <p class="font-body-sm text-[13px] text-[#4e4540]" aria-live="polite">${showSkeleton ? 'Loading creations…' : total ? `Showing ${firstResult}–${lastResult} of ${total} ${total === 1 ? 'creation' : 'creations'}` : 'No creations'}</p>
+              ${catalog.loading && !showSkeleton ? '<span class="font-body-sm text-[12px] text-[#80756f]">Updating…</span>' : ''}
             </div>
-              ${sorted.length === 0 ? `
+              ${catalog.error ? `
+                <div class="rounded-xl border border-[#eae8e5] bg-[#f6f3f0] px-6 py-10 text-center font-body-sm text-[14px] text-[#4e4540]" role="alert">
+                  ${escapeHtml(catalog.error)}
+                </div>
+              ` : showSkeleton ? `
+                <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3" aria-hidden="true">
+                  ${Array.from({ length: 6 }).map(() => '<div class="h-96 animate-pulse rounded-lg bg-[#f0edea]"></div>').join('')}
+                </div>
+              ` : total === 0 ? `
                 <div class="flex flex-col items-center gap-4 rounded-xl border border-[#eae8e5] bg-[#f6f3f0] px-6 py-12 text-center md:py-16">
                   <span class="material-symbols-outlined text-4xl text-[#785748]" aria-hidden="true">search_off</span>
                   <h3 class="font-display-hero text-[24px] text-[#1b1c1a]">No creations found</h3>
@@ -265,8 +243,8 @@ export function renderMenuView() {
               ` : `
                 <div class="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
                   ${paginated.map(p => {
-                    const isWish = state.wishlist.includes(p.id);
-                    const formattedPrice = isBdt ? `৳${p.priceBdt.toLocaleString()}` : `$${Math.round(p.price * 0.9)}`;
+                    const isWish = state.wishlist.some(w => w.id === p.id);
+                    const formattedPrice = formatProductPrice(p, state.currency);
 
                     let badgeColorClass = 'bg-[#000000] text-white';
                     if (p.badgeType === 'secondary') badgeColorClass = 'bg-[#785748] text-white';

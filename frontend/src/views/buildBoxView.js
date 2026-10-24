@@ -1,4 +1,5 @@
-import { state, addToCart } from '../state.js';
+import { state } from '../state.js';
+import { catalog } from '../store/catalog.js';
 import { renderCustomSelect } from '../components/customSelect.js';
 import { escapeHtml } from '../utils.js';
 
@@ -15,15 +16,6 @@ export let boxConfig = {
   cardMessage: 'A bespoke curation of slow-crafted Italian layers.'
 };
 
-export const BOX_FLAVORS = [
-  { name: 'Classic Ethiopian Espresso', note: 'Bergamot & dark cocoa crema', color: '#241913' },
-  { name: '72% Venezuelan Dark Cacao', note: 'Single-origin bitter sweet crisps', color: '#1b1c1a' },
-  { name: 'Piedmont Hazelnut Praline', note: 'Toasted gianduja crunch', color: '#785748' },
-  { name: 'Madagascar Vanilla Decaf', note: 'Whipped Tahitian bean cream', color: '#d6c3b8' },
-  { name: 'Smoked Sea Salt Caramel', note: 'Warm amber ribbons & sea fleur', color: '#f3bd7b' },
-  { name: 'Spiced Sicilian Marsala', note: 'Vintage barrel aged reduction', color: '#5e4032' }
-];
-
 export function setBoxSize(size) {
   boxConfig.size = size;
   if (size === 4) {
@@ -37,10 +29,23 @@ export function setSlotFlavor(index, flavorName) {
   boxConfig.slots[index] = flavorName;
 }
 
+// Price label for a box size from the API's box options
+function sizePrice(size) {
+  const option = catalog.boxOptions?.sizes.find(s => s.size === size);
+  if (!option) return '';
+  return state.currency === 'BDT' ? `৳${option.priceBdt.toLocaleString()}` : `$${option.priceUsd.toFixed(2)}`;
+}
+
 export function renderBuildBoxView() {
-  const isBdt = state.currency === 'BDT';
-  const boxPrice = boxConfig.size === 4 ? (isBdt ? 1370 : 35) : (isBdt ? 1980 : 50);
-  const formattedPrice = isBdt ? `৳${boxPrice.toLocaleString()}` : `$${boxPrice.toFixed(2)}`;
+  if (!catalog.boxOptions) {
+    return `
+      <div class="flex min-h-[50vh] items-center justify-center px-4 font-body-md text-[14px] text-[#4e4540]" role="status">
+        ${catalog.error ? escapeHtml(catalog.error) : 'Loading box options…'}
+      </div>
+    `;
+  }
+  const flavors = catalog.boxOptions.flavors;
+  const formattedPrice = sizePrice(boxConfig.size);
 
   return `
     <div class="flex flex-col w-full bg-[#fcf9f6] text-[#1b1c1a]">
@@ -73,7 +78,7 @@ export function renderBuildBoxView() {
                 <button data-box-size="4" class="p-5 rounded-lg border text-left transition-all ${boxConfig.size === 4 ? 'border-[#1b1c1a] bg-white ring-1 ring-[#1b1c1a] shadow-xs' : 'border-[#d1c4bd] bg-white/60 hover:bg-white'}">
                   <div class="flex justify-between items-center mb-1">
                     <span class="font-display-hero text-[18px]">Milanese Quartet (4 Tins)</span>
-                    <span class="font-caption-price font-bold">${isBdt ? '৳1,370' : '$35.00'}</span>
+                    <span class="font-caption-price font-bold">${sizePrice(4)}</span>
                   </div>
                   <span class="font-body-sm text-[13px] text-[#80756f]">4 individual 200g artisanal cups. Ideal for intimate dinners.</span>
                 </button>
@@ -81,7 +86,7 @@ export function renderBuildBoxView() {
                 <button data-box-size="6" class="p-5 rounded-lg border text-left transition-all ${boxConfig.size === 6 ? 'border-[#1b1c1a] bg-white ring-1 ring-[#1b1c1a] shadow-xs' : 'border-[#d1c4bd] bg-white/60 hover:bg-white'}">
                   <div class="flex justify-between items-center mb-1">
                     <span class="font-display-hero text-[18px]">Grand Tasting (6 Tins)</span>
-                    <span class="font-caption-price font-bold">${isBdt ? '৳1,980' : '$50.00'}</span>
+                    <span class="font-caption-price font-bold">${sizePrice(6)}</span>
                   </div>
                   <span class="font-body-sm text-[13px] text-[#80756f]">Complete flight covering every flavor profile and seasonal reserve.</span>
                 </button>
@@ -106,7 +111,7 @@ export function renderBuildBoxView() {
                         ${renderCustomSelect({
                           id: `slot-select-${i}`,
                           selectedValue: assigned,
-                          options: BOX_FLAVORS.map(f => ({ value: f.name, label: f.name, subtext: f.note })),
+                          options: flavors.map(f => ({ value: f.name, label: f.name, subtext: f.note })),
                           extraClass: 'w-full'
                         })}
                       </div>
@@ -120,7 +125,7 @@ export function renderBuildBoxView() {
             <div class="bg-[#f6f3f0] p-6 rounded-xl border border-[#eae8e5] flex flex-col gap-4">
               <span class="font-label-uppercase text-[11px] tracking-widest text-[#1b1c1a] font-bold uppercase">Atelier Mini Tin Profiles</span>
               <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                ${BOX_FLAVORS.map(f => `
+                ${flavors.map(f => `
                   <div class="p-3 bg-white rounded border border-[#eae8e5] flex flex-col gap-1">
                     <span class="font-display-hero text-[14px] text-[#1b1c1a]">${f.name}</span>
                     <span class="font-body-sm text-[12px] text-[#80756f]">${f.note}</span>

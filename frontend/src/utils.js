@@ -10,7 +10,7 @@ export function escapeHtml(value) {
 
 export function formatProductPrice(product, currency) {
   if (currency === 'BDT') return `৳${product.priceBdt.toLocaleString()}`;
-  return `$${product.priceUsd ?? Math.round(product.price * 0.9)}`;
+  return `$${product.priceUsd}`;
 }
 
 export const RIBBONS = [

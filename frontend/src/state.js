@@ -145,13 +145,14 @@ export function showToast(msg) {
   }, 3200);
 }
 
-export function toggleWishlist(productId) {
-  const index = state.wishlist.indexOf(productId);
+// Wishlist entries are product snapshots so the panel can render without a lookup
+export function toggleWishlist(product) {
+  const index = state.wishlist.findIndex(p => p.id === product.id);
   if (index > -1) {
     state.wishlist.splice(index, 1);
     showToast('Removed from atelier wishlist');
   } else {
-    state.wishlist.push(productId);
+    state.wishlist.push(product);
     showToast('Saved to your private atelier wishlist');
   }
   notify();
@@ -169,7 +170,7 @@ export function addToCart(product, qty = 1) {
       name: product.name,
       edition: product.edition,
       subtitle: `${product.weight} • Artisanal Reserve`,
-      priceUsd: product.priceUsd ?? Math.round(product.price * 0.9),
+      priceUsd: product.priceUsd,
       priceBdt: product.priceBdt || 1650,
       quantity: qty,
       image: product.image,

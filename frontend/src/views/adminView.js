@@ -1,6 +1,6 @@
 import { state } from '../state.js';
 import { escapeHtml } from '../utils.js';
-import { PRODUCTS } from '../data/products.js';
+import { catalog } from '../store/catalog.js';
 import { VOUCHERS } from '../data/vouchers.js';
 import { ZONES, TIME_WINDOWS } from '../data/delivery.js';
 import { allOrders, ORDER_STATUSES, EXIT_STATUSES, statusLabel } from '../store/orders.js';
@@ -108,14 +108,14 @@ function renderOrdersTab() {
 
 function renderProductsTab() {
   return `
-    <p class="font-body-sm text-[12px] text-[#80756f]">${PRODUCTS.length} products. Editing is enabled once the admin API is connected.</p>
+    <p class="font-body-sm text-[12px] text-[#80756f]">${catalog.total} products. Editing is enabled once the admin API is connected.</p>
     <div class="overflow-x-auto rounded-lg border border-[#eae8e5] bg-white">
       <table class="w-full min-w-[640px]">
         <thead class="border-b border-[#eae8e5]"><tr>
           <th class="${th}">Product</th><th class="${th}">Category</th><th class="${th}">Portion</th><th class="${th}">Price (৳)</th><th class="${th}">Rating</th>
         </tr></thead>
         <tbody class="divide-y divide-[#eae8e5]">
-          ${PRODUCTS.map(p => `
+          ${catalog.items.map(p => `
             <tr>
               <td class="${td}">${escapeHtml(p.name)}<br/><span class="text-[11px] text-[#80756f]">${escapeHtml(p.edition)}</span></td>
               <td class="${td}">${p.category}</td>

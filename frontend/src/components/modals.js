@@ -1,5 +1,4 @@
 import { state, toggleWishlist, addToCart, navigateTo } from '../state.js';
-import { PRODUCTS } from '../data/products.js';
 import { formatProductPrice } from '../utils.js';
 
 export let wishlistModalOpen = false;
@@ -16,7 +15,7 @@ export function setOrderSuccessModal(data) {
 export function renderWishlistModal() {
   if (!wishlistModalOpen) return '';
 
-  const wishlistProducts = PRODUCTS.filter(p => state.wishlist.includes(p.id));
+  const wishlistProducts = state.wishlist;
 
   return `
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">

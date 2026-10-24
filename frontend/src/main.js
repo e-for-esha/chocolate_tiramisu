@@ -19,7 +19,7 @@ import {
   buildOrderDraft,
   setUser
 } from './state.js';
-import { PRODUCTS } from './data/products.js';
+import { cachedProduct, fetchProduct, loadFeatured, loadBoxOptions } from './store/catalog.js';
 import { renderHeader } from './components/header.js';
 import { renderFooter } from './components/footer.js';
 import { renderHomeView } from './views/homeView.js';
@@ -27,7 +27,8 @@ import {
   renderMenuView, 
   menuFilterState, 
   setMenuFilter, 
-  resetMenuFilters 
+  resetMenuFilters,
+  refreshCatalog
 } from './views/menuView.js';
 import { renderCartView, toggleGiftAccordion } from './views/cartView.js';
 import { renderCheckoutView, checkoutFormData, setCheckoutField } from './views/checkoutView.js';
@@ -181,6 +182,11 @@ function renderApp() {
       mainContent = renderHomeView();
   }
 
+  // Re-rendering replaces the DOM; keep the focused field and caret where they were
+  const active = document.activeElement;
+  const focusId = active?.id && root.contains(active) ? active.id : null;
+  const caret = focusId && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
+
   root.innerHTML = `
     ${renderPreloader()}
     <div class="min-h-screen flex flex-col justify-between bg-[#fcf9f6] text-[#1b1c1a]">
@@ -197,6 +203,15 @@ function renderApp() {
   `;
 
   attachEventHandlers();
+  if (focusId) {
+    const el = document.getElementById(focusId);
+    if (el) {
+      el.focus({ preventScroll: true });
+      if (caret) {
+        try { el.setSelectionRange(caret[0], caret[1]); } catch { /* not a text field */ }
+      }
+    }
+  }
   bindBkashModal({
     rerender: renderApp,
     onPaid: (payment) => {
@@ -293,7 +308,8 @@ function attachEventHandlers() {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       const id = btn.getAttribute('data-wishlist-id');
-      toggleWishlist(id);
+      const product = cachedProduct(id) || state.wishlist.find(p => p.id === id);
+      if (product) toggleWishlist(product);
     });
   });
 
@@ -301,19 +317,19 @@ function attachEventHandlers() {
   document.querySelectorAll('[data-move-wishlist-id]').forEach(btn => {
     btn.addEventListener('click', () => {
       const id = btn.getAttribute('data-move-wishlist-id');
-      const product = PRODUCTS.find(p => p.id === id);
+      const product = state.wishlist.find(p => p.id === id);
       if (!product) return;
-      state.wishlist = state.wishlist.filter(w => w !== id);
+      state.wishlist = state.wishlist.filter(w => w.id !== id);
       addToCart(product, 1);
     });
   });
 
   // Add to cart buttons
   document.querySelectorAll('[data-add-id]').forEach(btn => {
-    btn.addEventListener('click', (e) => {
+    btn.addEventListener('click', async (e) => {
       e.stopPropagation();
       const id = btn.getAttribute('data-add-id');
-      const product = PRODUCTS.find(p => p.id === id);
+      const product = cachedProduct(id) || await fetchProduct(id).catch(() => null);
       if (product) {
         addToCart(product, 1);
         confetti({
@@ -396,21 +412,10 @@ function attachEventHandlers() {
     });
   }
 
-  // Catalog search input
-  const catalogSearch = document.getElementById('catalog-search');
-  if (catalogSearch) {
-    catalogSearch.addEventListener('input', (e) => {
-      const selectionStart = e.target.selectionStart;
-      const selectionEnd = e.target.selectionEnd;
-      setMenuFilter({ searchQuery: e.target.value });
-      renderApp();
-      const input = document.getElementById('catalog-search');
-      if (input) {
-        input.focus();
-        input.setSelectionRange(selectionStart, selectionEnd);
-      }
-    });
-  }
+  // Catalog search input (results refresh after a short pause)
+  document.getElementById('catalog-search')?.addEventListener('input', (e) => {
+    setMenuFilter({ searchQuery: e.target.value });
+  });
 
   const catalogSort = document.getElementById('catalog-sort');
   if (catalogSort) {
@@ -1041,6 +1046,8 @@ subscribe(() => {
   renderApp();
 });
 
-// Initial mount, behind the load curtain
+// Initial mount, behind the load curtain, while the catalog loads
 startPageLoad(FIRST_LOAD_MS);
 renderApp();
+Promise.all([loadFeatured(), loadBoxOptions()]).then(renderApp);
+refreshCatalog();
