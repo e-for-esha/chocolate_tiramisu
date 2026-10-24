@@ -35,7 +35,7 @@ One commit per finished task.
 - [x] 2.8 Simulated bKash: create payment, OTP + PIN confirm, 120 s expiry, failure test number, `TRX` ids
 - [x] 2.9 Contact enquiries + simulated email/SMS outbox
 - [x] 2.10 Admin API with role check (products, vouchers, zones, slots, orders)
-- [ ] 2.11 Tests (`unittest` + Flask test client) for totals, vouchers, slots, orders, payments
+- [x] 2.11 Tests (`unittest` + Flask test client) for totals, vouchers, slots, orders, payments
 
 ## Phase 3 — Connect frontend to backend
 
