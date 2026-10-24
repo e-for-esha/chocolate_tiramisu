@@ -45,7 +45,8 @@ def create_app(test_config=None):
                 return error_response('Send the request body as JSON.', 415, 'unsupported_media_type')
         return None
 
-    from . import auth, cart, catalog, delivery
+    from . import account, auth, cart, catalog, delivery
+    app.register_blueprint(account.bp)
     app.register_blueprint(auth.bp)
     app.register_blueprint(catalog.bp)
     app.register_blueprint(cart.bp)
