@@ -1,6 +1,6 @@
 import { state, getCartTotals } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
-import { renderBoxDetails } from '../utils.js';
+import { renderBoxDetails, escapeHtml, ribbonName } from '../utils.js';
 
 export const ZONE_OPTIONS = [
   { value: 'Gulshan / Banani (Chilled Express - $5.00)', label: 'Gulshan / Banani (Chilled Express - $5.00)', subtext: 'Chilled Express • 4°C Vault' },
@@ -223,6 +223,13 @@ export function renderCheckoutView() {
                 `;
               }).join('')}
             </div>
+
+            ${state.giftNote ? `
+              <div class="flex flex-col gap-1 rounded bg-white/70 p-3 font-body-sm text-[12px] text-[#4e4540]">
+                <span class="font-label-uppercase text-[10px] tracking-widest text-[#785748] font-bold">Gift note • ${ribbonName(state.ribbonColor)} ribbon</span>
+                <span class="italic">“${escapeHtml(state.giftNote)}”</span>
+              </div>
+            ` : ''}
 
             <!-- Coupon Code Area -->
             <div class="flex gap-2 pt-2 border-t border-[#d1c4bd]/50">

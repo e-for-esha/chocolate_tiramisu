@@ -8,6 +8,11 @@ export function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+export function formatProductPrice(product, currency) {
+  if (currency === 'BDT') return `৳${product.priceBdt.toLocaleString()}`;
+  return `$${product.priceUsd ?? Math.round(product.price * 0.9)}`;
+}
+
 export const RIBBONS = [
   { color: '#241913', name: 'Espresso' },
   { color: '#fed0bd', name: 'Raw Linen' },

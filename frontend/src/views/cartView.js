@@ -1,5 +1,5 @@
 import { state, getCartTotals } from '../state.js';
-import { renderBoxDetails } from '../utils.js';
+import { renderBoxDetails, escapeHtml } from '../utils.js';
 
 let giftAccordionOpen = true;
 
@@ -150,7 +150,7 @@ export function renderCartView() {
                   </div>
                   <div class="p-6 bg-[#fdfbf7] rounded border border-[#e8dfd1] shadow-inner min-h-[100px] flex items-center justify-center text-center">
                     <p id="live-gift-note-text" class="font-display-hero text-[17px] italic text-[#1b1c1a] leading-relaxed">
-                      "${state.giftNote || 'Your personal calligraphy message will appear here...'}"
+                      "${escapeHtml(state.giftNote) || 'Your personal calligraphy message will appear here...'}"
                     </p>
                   </div>
                 </div>
@@ -158,7 +158,7 @@ export function renderCartView() {
                 <!-- Input Textarea -->
                 <div class="flex flex-col gap-1.5">
                   <label class="font-label-interactive text-[13px] text-[#1b1c1a] font-medium" for="gift-note-textarea">Your Personal Message</label>
-                  <textarea id="gift-note-textarea" class="w-full p-3 bg-white rounded border border-[#d1c4bd] focus:border-[#1b1c1a] focus:outline-none font-body-md text-[14px] text-[#1b1c1a] resize-none transition-colors" rows="3" placeholder="Write your heartfelt note...">${state.giftNote}</textarea>
+                  <textarea id="gift-note-textarea" class="w-full p-3 bg-white rounded border border-[#d1c4bd] focus:border-[#1b1c1a] focus:outline-none font-body-md text-[14px] text-[#1b1c1a] resize-none transition-colors" rows="3" maxlength="250" placeholder="Write your heartfelt note...">${escapeHtml(state.giftNote)}</textarea>
                 </div>
 
                 <!-- Ribbon Color and Action -->

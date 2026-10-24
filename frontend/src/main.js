@@ -15,7 +15,8 @@ import {
   startPageLoad,
   pageFromLocation,
   FIRST_LOAD_MS,
-  showToast
+  showToast,
+  buildOrderDraft
 } from './state.js';
 import { PRODUCTS } from './data/products.js';
 import { renderHeader } from './components/header.js';
@@ -185,6 +186,17 @@ function attachEventHandlers() {
       e.stopPropagation();
       const id = btn.getAttribute('data-wishlist-id');
       toggleWishlist(id);
+    });
+  });
+
+  // Wishlist modal: move an item into the tray
+  document.querySelectorAll('[data-move-wishlist-id]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-move-wishlist-id');
+      const product = PRODUCTS.find(p => p.id === id);
+      if (!product) return;
+      state.wishlist = state.wishlist.filter(w => w !== id);
+      addToCart(product, 1);
     });
   });
 
@@ -437,16 +449,24 @@ function attachEventHandlers() {
         colors: ['#785748', '#241913', '#f3bd7b', '#ffffff']
       });
 
-      const orderId = 'ESH-' + Math.floor(100000 + Math.random() * 900000);
-      setOrderSuccessModal({
-        orderId,
+      const order = {
+        ...buildOrderDraft(),
+        number: 'ESH-' + Math.floor(100000 + Math.random() * 900000),
         date: checkoutFormData.deliveryDate,
         timeWindow: checkoutFormData.timeWindow,
         method: checkoutFormData.paymentMethod
+      };
+      setOrderSuccessModal({
+        orderId: order.number,
+        date: order.date,
+        timeWindow: order.timeWindow,
+        method: order.method
       });
 
-      // Clear cart
+      // Clear the tray and its gift extras
       state.cart = [];
+      state.giftNote = '';
+      state.coupon = { code: '', percent: 0, applied: false };
       renderApp();
     });
   }

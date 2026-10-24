@@ -20,7 +20,7 @@ export const state = {
     percent: 0,
     applied: false
   },
-  giftNote: 'With sweetest thoughts for your celebration, savor every artisanal layer.',
+  giftNote: '',
   ribbonColor: '#241913',
   selectedDeliveryZone: 'Gulshan / Banani (Chilled Express - ৳480 / $5.00)',
   deliveryFeeBdt: 480,
@@ -247,5 +247,24 @@ export function getCartTotals() {
     isFreeDelivery,
     amountAwayBdt,
     progressPercent
+  };
+}
+
+// Everything the order needs from the tray: lines (with box details),
+// gift note, ribbon, voucher and totals. Checkout adds contact/delivery.
+export function buildOrderDraft() {
+  return {
+    items: state.cart.map(item => ({
+      productId: item.productId,
+      name: item.name,
+      quantity: item.quantity,
+      priceBdt: item.priceBdt,
+      priceUsd: item.priceUsd,
+      boxConfig: item.boxConfig || null
+    })),
+    giftNote: state.giftNote.trim(),
+    ribbonColor: state.ribbonColor,
+    voucher: state.coupon.applied ? state.coupon.code : null,
+    totals: getCartTotals()
   };
 }

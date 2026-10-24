@@ -13,7 +13,7 @@ One commit per finished task.
 ## Phase 1 — Frontend gaps (UI first, local data)
 
 - [x] 1.1 Build a Box: keep flavors, ribbon, wax seal and card message on the cart line; show them in cart and checkout; restore "Build a Box" in the header nav
-- [ ] 1.2 Cart: attach gift note + ribbon to the order; fix wishlist modal showing € prices
+- [x] 1.2 Cart: attach gift note + ribbon to the order; fix wishlist modal showing € prices
 - [ ] 1.3 Checkout: real validation (required fields, email, BD phone `+8801XXXXXXXXX`, date picker from tomorrow to +14 days), remove demo pre-fill, zone labels with ৳ and $ fees
 - [ ] 1.4 Simulated bKash checkout modal: wallet number → OTP → PIN, 120 s countdown, success and failure paths; COD kept as second option
 - [ ] 1.5 Forgot / reset password screens (replace the `alert()`)

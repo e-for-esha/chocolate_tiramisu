@@ -1,5 +1,6 @@
 import { state, toggleWishlist, addToCart, navigateTo } from '../state.js';
 import { PRODUCTS } from '../data/products.js';
+import { formatProductPrice } from '../utils.js';
 
 export let wishlistModalOpen = false;
 export let orderSuccessModal = null; // { orderId, total, date, timeWindow, method }
@@ -16,7 +17,6 @@ export function renderWishlistModal() {
   if (!wishlistModalOpen) return '';
 
   const wishlistProducts = PRODUCTS.filter(p => state.wishlist.includes(p.id));
-  const isBdt = state.currency === 'BDT';
 
   return `
     <div class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-in fade-in duration-200">
@@ -48,14 +48,14 @@ export function renderWishlistModal() {
                     <img src="${p.image}" class="w-16 h-16 object-cover rounded border border-[#eae8e5]"/>
                     <div>
                       <h4 class="font-display-hero text-[16px] text-[#1b1c1a]">${p.name}</h4>
-                      <span class="font-body-sm text-[12px] text-[#80756f]">${isBdt ? `৳${p.priceBdt}` : `€${p.price.toFixed(2)}`} • ${p.weight}</span>
+                      <span class="font-body-sm text-[12px] text-[#80756f]">${formatProductPrice(p, state.currency)} • ${p.weight}</span>
                     </div>
                   </div>
                   <div class="flex items-center gap-2">
-                    <button data-add-id="${p.id}" class="px-3 py-1.5 bg-[#000000] text-white rounded text-xs font-label-interactive hover:bg-[#785748] transition-colors">
+                    <button data-move-wishlist-id="${p.id}" class="px-3 py-1.5 bg-[#000000] text-white rounded text-xs font-label-interactive hover:bg-[#785748] transition-colors">
                       Move to Tray
                     </button>
-                    <button data-wishlist-id="${p.id}" class="p-1.5 text-[#80756f] hover:text-[#ba1a1a]">
+                    <button data-wishlist-id="${p.id}" aria-label="Remove from wishlist" class="p-1.5 text-[#80756f] hover:text-[#ba1a1a]">
                       <span class="material-symbols-outlined text-[18px]">delete</span>
                     </button>
                   </div>
