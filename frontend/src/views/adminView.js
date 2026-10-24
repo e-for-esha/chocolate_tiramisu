@@ -1,82 +1,127 @@
-import { state } from '../state.js';
+import { state, showToast } from '../state.js';
+import { api, query } from '../api.js';
 import { escapeHtml } from '../utils.js';
-import { catalog } from '../store/catalog.js';
-import { VOUCHERS } from '../data/vouchers.js';
-import { delivery } from '../store/delivery.js';
-import { allOrders, ORDER_STATUSES, EXIT_STATUSES, statusLabel } from '../store/orders.js';
+import { ORDER_STATUSES, EXIT_STATUSES, statusLabel } from '../store/orders.js';
 import { formatOrderTotal, renderOrderDetails } from '../components/orderViews.js';
 
-export const ADMIN_TABS = [
+const STAFF_TABS = [
+  { id: 'orders', label: 'Orders' },
+  { id: 'messages', label: 'Messages' }
+];
+const ADMIN_TABS = [
   { id: 'orders', label: 'Orders' },
   { id: 'products', label: 'Products' },
   { id: 'vouchers', label: 'Vouchers' },
   { id: 'delivery', label: 'Delivery' },
-  { id: 'outbox', label: 'Outbox' }
+  { id: 'messages', label: 'Messages' },
+  { id: 'users', label: 'Users' }
 ];
 
-export let adminState = { tab: 'orders', status: 'active', date: '' };
+// Next status staff can move an order to
+const NEXT_STATUS = { confirmed: 'in_production', in_production: 'dispatched', dispatched: 'delivered' };
 
-export function setAdminState(updates) {
-  Object.assign(adminState, updates);
+export const adminState = {
+  tab: 'orders',
+  status: 'active',
+  date: '',
+  loading: false,
+  error: '',
+  data: {} // per tab, as returned by the API
+};
+
+export function isStaff() {
+  return ['staff', 'admin'].includes(state.user?.role);
 }
 
-export function isAdmin() {
+function isAdmin() {
   return state.user?.role === 'admin';
 }
 
-// The next step staff can move an order to, or null at the end of the line
-export function nextStatus(order) {
-  const index = ORDER_STATUSES.findIndex(s => s.id === order.status);
-  if (index < 1 || index >= ORDER_STATUSES.length - 1) return null;
-  return ORDER_STATUSES[index + 1];
+function tabs() {
+  return isAdmin() ? ADMIN_TABS : STAFF_TABS;
 }
 
-export function canCancel(order) {
-  return ['placed', 'confirmed'].includes(order.status);
+// Fetch what the current tab shows
+export async function loadAdminTab(rerender) {
+  if (!isStaff()) return;
+  const tab = adminState.tab;
+  adminState.loading = true;
+  adminState.error = '';
+  rerender();
+  try {
+    if (tab === 'orders') {
+      adminState.data.orders = (await api.get('/admin/orders' + query({ status: adminState.status, date: adminState.date }))).orders;
+    } else if (tab === 'products') {
+      adminState.data.products = (await api.get('/admin/products')).products;
+    } else if (tab === 'vouchers') {
+      adminState.data.vouchers = (await api.get('/admin/vouchers')).vouchers;
+    } else if (tab === 'delivery') {
+      adminState.data.delivery = await api.get('/admin/delivery');
+    } else if (tab === 'messages') {
+      const [outbox, enquiries] = await Promise.all([api.get('/admin/outbox'), api.get('/admin/enquiries')]);
+      adminState.data.outbox = outbox.messages;
+      adminState.data.enquiries = enquiries.enquiries;
+    } else if (tab === 'users') {
+      const [users, audit] = await Promise.all([api.get('/admin/users'), api.get('/admin/audit')]);
+      adminState.data.users = users.users;
+      adminState.data.audit = audit.entries;
+    }
+  } catch (err) {
+    adminState.error = err.message;
+  } finally {
+    adminState.loading = false;
+    rerender();
+  }
 }
 
 const th = 'px-3 py-2 text-left font-label-uppercase text-[10px] tracking-wider text-[#80756f]';
 const td = 'px-3 py-3 align-top font-body-sm text-[13px] text-[#1b1c1a]';
 const smallBtn = 'rounded px-2.5 py-1.5 font-label-interactive text-[11px] uppercase tracking-wider';
+const field = 'rounded border border-[#d1c4bd] bg-white px-2.5 py-1.5 font-body-sm text-[13px] text-[#1b1c1a]';
+const panel = 'rounded-lg border border-[#eae8e5] bg-white';
 
-function filteredOrders() {
-  return allOrders().filter(order => {
-    if (adminState.status === 'active' && (EXIT_STATUSES[order.status] || order.status === 'delivered')) return false;
-    if (!['active', 'all'].includes(adminState.status) && order.status !== adminState.status) return false;
-    if (adminState.date && order.date !== adminState.date) return false;
-    return true;
-  });
+function formatTime(value) {
+  if (!value) return '';
+  const iso = value.includes('T') ? value : value.replace(' ', 'T') + 'Z';
+  return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
+function table(headers, rows, minWidth = 560) {
+  return `
+    <div class="overflow-x-auto ${panel}">
+      <table class="w-full" style="min-width:${minWidth}px">
+        <thead class="border-b border-[#eae8e5]"><tr>${headers.map(h => `<th class="${th}">${h}</th>`).join('')}</tr></thead>
+        <tbody class="divide-y divide-[#eae8e5]">${rows.join('')}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+// --- Orders ---------------------------------------------------------------
+
 function renderOrdersTab() {
-  const orders = filteredOrders();
-  const statusOptions = [
-    ['active', 'Active'], ['all', 'All'],
-    ...ORDER_STATUSES.map(s => [s.id, s.label]),
-    ...Object.entries(EXIT_STATUSES)
-  ];
+  const orders = adminState.data.orders || [];
+  const statusOptions = [['active', 'Active'], ['all', 'All'], ...ORDER_STATUSES.map(s => [s.id, s.label]), ...Object.entries(EXIT_STATUSES)];
   return `
     <div class="flex flex-wrap items-end gap-3">
       <label class="flex flex-col gap-1 font-body-sm text-[12px] text-[#4e4540]">Status
-        <select id="admin-status-filter" class="rounded border border-[#d1c4bd] bg-white px-3 py-2 text-[13px]">
+        <select id="admin-status-filter" class="${field}">
           ${statusOptions.map(([id, label]) => `<option value="${id}" ${adminState.status === id ? 'selected' : ''}>${label}</option>`).join('')}
         </select>
       </label>
       <label class="flex flex-col gap-1 font-body-sm text-[12px] text-[#4e4540]">Delivery date
-        <input id="admin-date-filter" type="date" value="${adminState.date}" class="rounded border border-[#d1c4bd] bg-white px-3 py-2 text-[13px]"/>
+        <input id="admin-date-filter" type="date" value="${adminState.date}" class="${field}"/>
       </label>
       ${adminState.date ? `<button id="admin-clear-date" class="${smallBtn} border border-[#d1c4bd] bg-white">Clear date</button>` : ''}
       <span class="ml-auto font-body-sm text-[12px] text-[#80756f]">${orders.length} order${orders.length === 1 ? '' : 's'}</span>
     </div>
-    ${orders.length === 0 ? `
-      <p class="rounded-lg border border-[#eae8e5] bg-white p-6 text-center font-body-sm text-[13px] text-[#80756f]">No orders match these filters.</p>
-    ` : `
+    ${orders.length === 0 ? `<p class="${panel} p-6 text-center font-body-sm text-[13px] text-[#80756f]">No orders match these filters.</p>` : `
       <div class="flex flex-col gap-3">
         ${orders.map(order => {
-          const next = nextStatus(order);
+          const next = NEXT_STATUS[order.status];
           const codDue = order.method === 'COD' && order.paymentStatus === 'due_on_delivery' && order.status === 'delivered';
           return `
-            <details class="rounded-lg border border-[#eae8e5] bg-white">
+            <details class="${panel}">
               <summary class="grid cursor-pointer list-none grid-cols-2 gap-2 p-4 md:grid-cols-[1fr_1.2fr_1fr_auto] md:items-center">
                 <span class="flex flex-col">
                   <span class="font-mono text-[13px] font-bold">${order.number}</span>
@@ -91,12 +136,15 @@ function renderOrdersTab() {
               </summary>
               <div class="flex flex-col gap-4 border-t border-[#eae8e5] p-4">
                 <div class="flex flex-wrap gap-2">
-                  ${next ? `<button data-admin-advance="${order.number}" data-next="${next.id}" class="${smallBtn} bg-[#000000] text-white hover:bg-[#785748]">Mark ${next.label}</button>` : ''}
+                  ${next ? `<button data-admin-advance="${order.number}" data-next="${next}" class="${smallBtn} bg-[#000000] text-white hover:bg-[#785748]">Mark ${statusLabel(next)}</button>` : ''}
                   ${codDue ? `<button data-admin-cod-paid="${order.number}" class="${smallBtn} bg-[#785748] text-white">Mark cash collected</button>` : ''}
-                  ${canCancel(order) ? `<button data-admin-cancel="${order.number}" class="${smallBtn} border border-[#ba1a1a] text-[#ba1a1a] hover:bg-[#ffdad6]">Cancel order</button>` : ''}
+                  ${['placed', 'confirmed'].includes(order.status) ? `<button data-admin-cancel="${order.number}" class="${smallBtn} border border-[#ba1a1a] text-[#ba1a1a] hover:bg-[#ffdad6]">Cancel order</button>` : ''}
                 </div>
                 <div class="font-body-sm text-[12px] text-[#4e4540]">${escapeHtml(order.email)} • ${escapeHtml(order.phone)}${order.instructions ? ` • “${escapeHtml(order.instructions)}”` : ''}</div>
                 ${renderOrderDetails(order)}
+                <ol class="flex flex-col gap-1 font-body-sm text-[11px] text-[#80756f]">
+                  ${order.events.map(e => `<li>${formatTime(e.at)} — ${statusLabel(e.status)} by ${escapeHtml(e.actor)}${e.note ? ` (${escapeHtml(e.note)})` : ''}</li>`).join('')}
+                </ol>
               </div>
             </details>
           `;
@@ -106,111 +154,366 @@ function renderOrdersTab() {
   `;
 }
 
+// --- Products -------------------------------------------------------------
+
 function renderProductsTab() {
+  const products = adminState.data.products || [];
   return `
-    <p class="font-body-sm text-[12px] text-[#80756f]">${catalog.total} products. Editing is enabled once the admin API is connected.</p>
-    <div class="overflow-x-auto rounded-lg border border-[#eae8e5] bg-white">
-      <table class="w-full min-w-[640px]">
-        <thead class="border-b border-[#eae8e5]"><tr>
-          <th class="${th}">Product</th><th class="${th}">Category</th><th class="${th}">Portion</th><th class="${th}">Price (৳)</th><th class="${th}">Rating</th>
-        </tr></thead>
-        <tbody class="divide-y divide-[#eae8e5]">
-          ${catalog.items.map(p => `
-            <tr>
-              <td class="${td}">${escapeHtml(p.name)}<br/><span class="text-[11px] text-[#80756f]">${escapeHtml(p.edition)}</span></td>
-              <td class="${td}">${p.category}</td>
-              <td class="${td}">${p.portion}</td>
-              <td class="${td}">${p.priceBdt.toLocaleString()}</td>
-              <td class="${td}">${p.rating} (${p.reviews})</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    </div>
+    <details class="${panel} p-4">
+      <summary class="cursor-pointer font-label-interactive text-[13px] font-semibold">Add a product</summary>
+      <form id="admin-product-form" class="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2" novalidate>
+        <input name="name" class="${field}" placeholder="Name" required/>
+        <input name="edition" class="${field}" placeholder="Edition (e.g. Spring Edition)"/>
+        <select name="category" class="${field}"><option value="tins">Tins</option><option value="cakes">Cakes</option><option value="flights">Gift boxes & flights</option></select>
+        <select name="portion" class="${field}"><option value="individual">Individual</option><option value="shareable" selected>Shareable</option><option value="ceremonial">Celebration</option></select>
+        <input name="priceBdt" type="number" min="1" class="${field}" placeholder="Price ৳" required/>
+        <input name="priceUsd" type="number" min="1" class="${field}" placeholder="Price $" required/>
+        <input name="weight" class="${field}" placeholder="Weight (e.g. 500g)"/>
+        <input name="image" class="${field}" placeholder="Image URL (https://…)" required/>
+        <input name="flavorNotes" class="${field} md:col-span-2" placeholder="Flavor notes, comma separated"/>
+        <textarea name="description" rows="2" class="${field} md:col-span-2" placeholder="Description"></textarea>
+        <div class="flex flex-wrap gap-4 font-body-sm text-[12px] md:col-span-2">
+          ${['decaf', 'gluten-friendly', 'alcohol-free'].map(d => `<label class="flex items-center gap-1.5"><input type="checkbox" name="dietary" value="${d}"/> ${d}</label>`).join('')}
+        </div>
+        <button type="submit" class="${smallBtn} justify-self-start bg-[#000000] text-white">Create product</button>
+      </form>
+    </details>
+    ${table(['Product', 'Price ৳', 'Price $', 'Featured', 'Active', ''], products.map(p => `
+      <tr data-product-row="${escapeHtml(p.id)}">
+        <td class="${td}">${escapeHtml(p.name)}<br/><span class="text-[11px] text-[#80756f]">${escapeHtml(p.category)} • ${escapeHtml(p.portion)}</span></td>
+        <td class="${td}"><input data-field="priceBdt" type="number" min="1" value="${p.priceBdt}" class="${field} w-24" aria-label="Price in taka"/></td>
+        <td class="${td}"><input data-field="priceUsd" type="number" min="1" value="${p.priceUsd}" class="${field} w-20" aria-label="Price in dollars"/></td>
+        <td class="${td}"><input data-field="isFeatured" type="checkbox" ${p.isFeatured ? 'checked' : ''} aria-label="Featured"/></td>
+        <td class="${td}"><input data-field="isActive" type="checkbox" ${p.isActive ? 'checked' : ''} aria-label="Active"/></td>
+        <td class="${td}"><button data-save-product="${escapeHtml(p.id)}" class="${smallBtn} border border-[#d1c4bd]">Save</button></td>
+      </tr>
+    `), 720)}
   `;
 }
+
+// --- Vouchers -------------------------------------------------------------
 
 function renderVouchersTab() {
+  const vouchers = adminState.data.vouchers || [];
   return `
-    <div class="overflow-x-auto rounded-lg border border-[#eae8e5] bg-white">
-      <table class="w-full min-w-[480px]">
-        <thead class="border-b border-[#eae8e5]"><tr>
-          <th class="${th}">Code</th><th class="${th}">Type</th><th class="${th}">Discount</th>
-        </tr></thead>
-        <tbody class="divide-y divide-[#eae8e5]">
-          ${VOUCHERS.map(v => `
-            <tr>
-              <td class="${td} font-mono font-bold">${v.code}</td>
-              <td class="${td}">${v.type}</td>
-              <td class="${td}">${v.description}</td>
-            </tr>
-          `).join('')}
-        </tbody>
-      </table>
-    </div>
+    <form id="admin-voucher-form" class="${panel} grid grid-cols-2 gap-3 p-4 md:grid-cols-4" novalidate>
+      <input name="code" class="${field} uppercase" placeholder="CODE" required/>
+      <select name="type" class="${field}"><option value="percent">Percent off</option><option value="fixed">Fixed amount</option></select>
+      <input name="percent" type="number" min="1" max="100" class="${field}" placeholder="% (percent)"/>
+      <input name="amountBdt" type="number" min="1" class="${field}" placeholder="৳ off (fixed)"/>
+      <input name="amountUsd" type="number" min="1" class="${field}" placeholder="$ off (fixed)"/>
+      <input name="minSubtotalBdt" type="number" min="0" class="${field}" placeholder="Min. spend ৳"/>
+      <input name="maxUses" type="number" min="1" class="${field}" placeholder="Max uses"/>
+      <input name="endsAt" type="date" class="${field}" aria-label="Ends on"/>
+      <button type="submit" class="${smallBtn} col-span-2 justify-self-start bg-[#000000] text-white md:col-span-4">Create voucher</button>
+    </form>
+    ${table(['Code', 'Discount', 'Min. spend', 'Used', 'Ends', 'Active'], vouchers.map(v => `
+      <tr>
+        <td class="${td} font-mono font-bold">${escapeHtml(v.code)}</td>
+        <td class="${td}">${v.type === 'percent' ? `${v.percent}%` : `৳${v.amountBdt} / $${v.amountUsd}`}</td>
+        <td class="${td}">${v.minSubtotalBdt ? `৳${v.minSubtotalBdt.toLocaleString()}` : '—'}</td>
+        <td class="${td}">${v.usedCount}${v.maxUses ? ` / ${v.maxUses}` : ''}</td>
+        <td class="${td}">${v.endsAt ? escapeHtml(v.endsAt.slice(0, 10)) : '—'}</td>
+        <td class="${td}"><input type="checkbox" data-toggle-voucher="${escapeHtml(v.code)}" ${v.isActive ? 'checked' : ''} aria-label="Active"/></td>
+      </tr>
+    `))}
   `;
 }
+
+// --- Delivery -------------------------------------------------------------
 
 function renderDeliveryTab() {
+  const d = adminState.data.delivery;
+  if (!d) return '';
+  const windowName = id => d.windows.find(w => w.id === id)?.label || 'Whole day';
   return `
-    <div class="overflow-x-auto rounded-lg border border-[#eae8e5] bg-white">
-      <table class="w-full min-w-[480px]">
-        <thead class="border-b border-[#eae8e5]"><tr>
-          <th class="${th}">Zone</th><th class="${th}">Service</th><th class="${th}">Fee</th>
-        </tr></thead>
-        <tbody class="divide-y divide-[#eae8e5]">
-          ${delivery.zones.map(z => `
-            <tr><td class="${td}">${z.name}</td><td class="${td}">${z.service}</td><td class="${td}">৳${z.feeBdt} / $${z.feeUsd.toFixed(2)}</td></tr>
-          `).join('')}
-        </tbody>
-      </table>
-    </div>
-    <p class="font-body-sm text-[12px] text-[#80756f]">Time windows: ${delivery.windows.map(w => w.label).join(' • ')}. Per-window capacity is managed once the backend is connected.</p>
+    <h3 class="font-display-hero text-[18px]">Zone fees</h3>
+    ${table(['Zone', 'Fee ৳', 'Fee $', ''], d.zones.map(z => `
+      <tr>
+        <td class="${td}">${escapeHtml(z.name)}<br/><span class="text-[11px] text-[#80756f]">${escapeHtml(z.service)}</span></td>
+        <td class="${td}"><input id="zone-bdt-${z.id}" type="number" min="0" value="${z.feeBdt}" class="${field} w-24" aria-label="Fee in taka"/></td>
+        <td class="${td}"><input id="zone-usd-${z.id}" type="number" min="0" value="${z.feeUsd}" class="${field} w-20" aria-label="Fee in dollars"/></td>
+        <td class="${td}"><button data-save-zone="${z.id}" class="${smallBtn} border border-[#d1c4bd]">Save</button></td>
+      </tr>
+    `))}
+
+    <h3 class="font-display-hero text-[18px]">Orders per time window</h3>
+    ${table(['Window', 'Daily capacity', ''], d.windows.map(w => `
+      <tr>
+        <td class="${td}">${escapeHtml(w.label)}</td>
+        <td class="${td}"><input id="window-cap-${w.id}" type="number" min="0" value="${w.capacity}" class="${field} w-24" aria-label="Daily capacity"/></td>
+        <td class="${td}"><button data-save-window="${w.id}" class="${smallBtn} border border-[#d1c4bd]">Save</button></td>
+      </tr>
+    `))}
+
+    <h3 class="font-display-hero text-[18px]">Closures and special capacity</h3>
+    <form id="admin-override-form" class="${panel} flex flex-wrap items-end gap-3 p-4" novalidate>
+      <label class="flex flex-col gap-1 font-body-sm text-[12px]">Date<input name="date" type="date" required class="${field}"/></label>
+      <label class="flex flex-col gap-1 font-body-sm text-[12px]">Window
+        <select name="windowId" class="${field}"><option value="">Whole day</option>${d.windows.map(w => `<option value="${w.id}">${escapeHtml(w.label)}</option>`).join('')}</select>
+      </label>
+      <label class="flex flex-col gap-1 font-body-sm text-[12px]">Capacity<input name="capacity" type="number" min="0" class="${field} w-24" placeholder="—"/></label>
+      <label class="flex items-center gap-1.5 font-body-sm text-[12px]"><input name="blocked" type="checkbox"/> Closed</label>
+      <button type="submit" class="${smallBtn} bg-[#000000] text-white">Save</button>
+    </form>
+    ${d.overrides.length ? table(['Date', 'Window', 'Rule', ''], d.overrides.map(o => `
+      <tr>
+        <td class="${td}">${escapeHtml(o.date)}</td>
+        <td class="${td}">${escapeHtml(windowName(o.windowId))}</td>
+        <td class="${td}">${o.blocked ? 'Closed' : `Capacity ${o.capacity}`}</td>
+        <td class="${td}"><button data-remove-override="${o.id}" class="${smallBtn} border border-[#d1c4bd]">Remove</button></td>
+      </tr>
+    `)) : ''}
+
+    <h3 class="font-display-hero text-[18px]">Free delivery</h3>
+    <form id="admin-threshold-form" class="${panel} flex flex-wrap items-end gap-3 p-4" novalidate>
+      <label class="flex flex-col gap-1 font-body-sm text-[12px]">From ৳<input name="bdt" type="number" min="0" value="${d.freeDeliveryThresholdBdt}" class="${field} w-28"/></label>
+      <label class="flex flex-col gap-1 font-body-sm text-[12px]">From $<input name="usd" type="number" min="0" value="${d.freeDeliveryThresholdUsd}" class="${field} w-24"/></label>
+      <button type="submit" class="${smallBtn} bg-[#000000] text-white">Save</button>
+    </form>
   `;
 }
 
-function renderOutboxTab() {
+// --- Messages and users ---------------------------------------------------
+
+function renderMessagesTab() {
+  const outbox = adminState.data.outbox || [];
+  const enquiries = adminState.data.enquiries || [];
   return `
-    <p class="rounded-lg border border-[#eae8e5] bg-white p-6 text-center font-body-sm text-[13px] text-[#80756f]">
-      Simulated emails and SMS (order confirmations, status updates, password resets) will appear here once the backend is connected.
-    </p>
+    <h3 class="font-display-hero text-[18px]">Enquiries</h3>
+    ${enquiries.length ? enquiries.map(e => `
+      <article class="${panel} flex flex-col gap-1 p-4 font-body-sm text-[13px]">
+        <div class="flex flex-wrap justify-between gap-2"><span class="font-semibold">${escapeHtml(e.topic)}</span><span class="text-[11px] text-[#80756f]">${formatTime(e.created_at)}</span></div>
+        <span class="text-[12px] text-[#4e4540]">${escapeHtml(e.name)} &lt;${escapeHtml(e.email)}&gt;</span>
+        <p class="whitespace-pre-line">${escapeHtml(e.message)}</p>
+      </article>
+    `).join('') : `<p class="font-body-sm text-[13px] text-[#80756f]">No enquiries yet.</p>`}
+
+    <h3 class="font-display-hero text-[18px]">Outbox <span class="font-body-sm text-[12px] text-[#80756f]">(simulated email and SMS; nothing is really sent)</span></h3>
+    ${outbox.length ? outbox.map(m => `
+      <article class="${panel} flex flex-col gap-1 p-4 font-body-sm text-[13px]">
+        <div class="flex flex-wrap justify-between gap-2">
+          <span><span class="rounded bg-[#f0edea] px-1.5 py-0.5 text-[10px] uppercase">${m.channel}</span> ${escapeHtml(m.recipient)}</span>
+          <span class="text-[11px] text-[#80756f]">${formatTime(m.created_at)}</span>
+        </div>
+        ${m.subject ? `<span class="font-semibold">${escapeHtml(m.subject)}</span>` : ''}
+        <p class="whitespace-pre-line break-words text-[#4e4540]">${escapeHtml(m.body)}</p>
+      </article>
+    `).join('') : `<p class="font-body-sm text-[13px] text-[#80756f]">Nothing sent yet.</p>`}
+  `;
+}
+
+function renderUsersTab() {
+  const users = adminState.data.users || [];
+  const audit = adminState.data.audit || [];
+  return `
+    ${table(['Name', 'Email', 'Role'], users.map(u => `
+      <tr>
+        <td class="${td}">${escapeHtml(u.name)}</td>
+        <td class="${td}">${escapeHtml(u.email)}</td>
+        <td class="${td}">
+          ${u.id === state.user.id ? escapeHtml(u.role) : `
+            <select data-user-role="${u.id}" class="${field}" aria-label="Role for ${escapeHtml(u.email)}">
+              ${['customer', 'staff', 'admin'].map(r => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+            </select>
+          `}
+        </td>
+      </tr>
+    `))}
+    <h3 class="font-display-hero text-[18px]">Audit log</h3>
+    ${audit.length ? table(['When', 'Who', 'Action', 'Detail'], audit.map(a => `
+      <tr>
+        <td class="${td}">${formatTime(a.created_at)}</td>
+        <td class="${td}">${escapeHtml(a.email || '—')}</td>
+        <td class="${td} font-mono text-[12px]">${escapeHtml(a.action)}</td>
+        <td class="${td}">${escapeHtml(a.detail)}</td>
+      </tr>
+    `)) : `<p class="font-body-sm text-[13px] text-[#80756f]">No admin changes yet.</p>`}
   `;
 }
 
 export function renderAdminView() {
-  if (!isAdmin()) {
+  if (!isStaff()) {
     return `
       <div class="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
         <span class="material-symbols-outlined text-[40px] text-[#785748]">lock</span>
         <h1 class="font-display-hero text-[28px]">Staff only</h1>
-        <p class="font-body-md text-[14px] text-[#4e4540]">Sign in with an admin account to open the console.</p>
+        <p class="font-body-md text-[14px] text-[#4e4540]">Sign in with a staff or admin account to open the console.</p>
         <button data-nav="account" class="rounded bg-[#000000] px-6 py-3 font-label-interactive text-[13px] uppercase tracking-wider text-white">Go to sign in</button>
       </div>
     `;
   }
+  if (!tabs().some(t => t.id === adminState.tab)) adminState.tab = 'orders';
 
   const body = {
     orders: renderOrdersTab,
     products: renderProductsTab,
     vouchers: renderVouchersTab,
     delivery: renderDeliveryTab,
-    outbox: renderOutboxTab
+    messages: renderMessagesTab,
+    users: renderUsersTab
   }[adminState.tab]();
 
   return `
     <div class="w-full px-4 md:px-8 lg:px-16 py-10 md:py-14">
       <div class="flex flex-col gap-6">
-        <div class="flex flex-col gap-1">
-          <span class="font-label-uppercase text-[11px] tracking-widest uppercase text-[#785748] font-bold">Atelier Console</span>
-          <h1 class="font-display-hero text-[30px] md:text-[40px] text-[#1b1c1a] leading-tight">Admin</h1>
+        <div class="flex items-end justify-between gap-3">
+          <div class="flex flex-col gap-1">
+            <span class="font-label-uppercase text-[11px] tracking-widest uppercase text-[#785748] font-bold">Atelier Console</span>
+            <h1 class="font-display-hero text-[30px] md:text-[40px] text-[#1b1c1a] leading-tight">${isAdmin() ? 'Admin' : 'Staff'}</h1>
+          </div>
+          <button id="admin-refresh" class="${smallBtn} border border-[#d1c4bd] bg-white">${adminState.loading ? 'Loading…' : 'Refresh'}</button>
         </div>
         <div class="flex gap-1 overflow-x-auto rounded-lg bg-[#eae8e5] p-1" role="tablist">
-          ${ADMIN_TABS.map(tab => `
+          ${tabs().map(tab => `
             <button data-admin-tab="${tab.id}" role="tab" aria-selected="${adminState.tab === tab.id}" class="flex-1 whitespace-nowrap rounded-md px-4 py-2 font-label-interactive text-[13px] ${adminState.tab === tab.id ? 'bg-white font-semibold text-[#1b1c1a] shadow-xs' : 'text-[#4e4540] hover:text-[#1b1c1a]'}">${tab.label}</button>
           `).join('')}
         </div>
+        ${adminState.error ? `<p class="rounded-lg bg-[#ffdad6] p-4 font-body-sm text-[13px] text-[#93000a]" role="alert">${escapeHtml(adminState.error)}</p>` : ''}
         <div class="flex flex-col gap-4">${body}</div>
       </div>
     </div>
   `;
+}
+
+// --- Event wiring ----------------------------------------------------------
+
+// Run an admin write, toast the result, reload the tab
+async function act(request, message, rerender) {
+  try {
+    await request;
+    showToast(message);
+  } catch (err) {
+    showToast(err.message);
+  }
+  await loadAdminTab(rerender);
+}
+
+const numberOrNull = value => (value === '' || value == null ? null : Number(value));
+
+export function bindAdminHandlers(rerender) {
+  if (state.activePage !== 'admin' || !isStaff()) return;
+  const on = (selector, event, handler) => document.querySelectorAll(selector).forEach(el => el.addEventListener(event, handler));
+
+  on('[data-admin-tab]', 'click', (e) => {
+    adminState.tab = e.currentTarget.getAttribute('data-admin-tab');
+    loadAdminTab(rerender);
+  });
+  on('#admin-refresh', 'click', () => loadAdminTab(rerender));
+  on('#admin-status-filter', 'change', (e) => {
+    adminState.status = e.target.value;
+    loadAdminTab(rerender);
+  });
+  on('#admin-date-filter', 'change', (e) => {
+    adminState.date = e.target.value;
+    loadAdminTab(rerender);
+  });
+  on('#admin-clear-date', 'click', () => {
+    adminState.date = '';
+    loadAdminTab(rerender);
+  });
+
+  // Orders
+  on('[data-admin-advance]', 'click', (e) => {
+    const btn = e.currentTarget;
+    act(api.post(`/admin/orders/${btn.dataset.adminAdvance}/status`, { status: btn.dataset.next }), 'Order status updated', rerender);
+  });
+  on('[data-admin-cod-paid]', 'click', (e) => {
+    act(api.post(`/admin/orders/${e.currentTarget.dataset.adminCodPaid}/cod-paid`), 'Cash payment recorded', rerender);
+  });
+  on('[data-admin-cancel]', 'click', (e) => {
+    const number = e.currentTarget.dataset.adminCancel;
+    act(api.post(`/admin/orders/${number}/cancel`), `Order ${number} cancelled`, rerender);
+  });
+
+  // Products
+  on('[data-save-product]', 'click', (e) => {
+    const id = e.currentTarget.dataset.saveProduct;
+    const row = document.querySelector(`[data-product-row="${CSS.escape(id)}"]`);
+    const value = name => row.querySelector(`[data-field="${name}"]`);
+    act(api.patch(`/admin/products/${encodeURIComponent(id)}`, {
+      priceBdt: Number(value('priceBdt').value),
+      priceUsd: Number(value('priceUsd').value),
+      isFeatured: value('isFeatured').checked,
+      isActive: value('isActive').checked
+    }), 'Product saved', rerender);
+  });
+  on('#admin-product-form', 'submit', (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    act(api.post('/admin/products', {
+      name: form.get('name'),
+      edition: form.get('edition'),
+      category: form.get('category'),
+      portion: form.get('portion'),
+      priceBdt: Number(form.get('priceBdt')),
+      priceUsd: Number(form.get('priceUsd')),
+      weight: form.get('weight'),
+      image: form.get('image'),
+      description: form.get('description'),
+      flavorNotes: String(form.get('flavorNotes')).split(',').map(s => s.trim()).filter(Boolean),
+      dietary: form.getAll('dietary')
+    }), 'Product created', rerender);
+  });
+
+  // Vouchers
+  on('#admin-voucher-form', 'submit', (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const type = form.get('type');
+    act(api.post('/admin/vouchers', {
+      code: form.get('code'),
+      type,
+      percent: type === 'percent' ? numberOrNull(form.get('percent')) : null,
+      amountBdt: type === 'fixed' ? numberOrNull(form.get('amountBdt')) : null,
+      amountUsd: type === 'fixed' ? numberOrNull(form.get('amountUsd')) : null,
+      minSubtotalBdt: numberOrNull(form.get('minSubtotalBdt')),
+      maxUses: numberOrNull(form.get('maxUses')),
+      endsAt: form.get('endsAt') || null
+    }), 'Voucher created', rerender);
+  });
+  on('[data-toggle-voucher]', 'change', (e) => {
+    const code = e.currentTarget.dataset.toggleVoucher;
+    act(api.patch(`/admin/vouchers/${encodeURIComponent(code)}`, { isActive: e.currentTarget.checked }), `Voucher ${code} updated`, rerender);
+  });
+
+  // Delivery
+  on('[data-save-zone]', 'click', (e) => {
+    const id = e.currentTarget.dataset.saveZone;
+    act(api.patch(`/admin/zones/${id}`, {
+      feeBdt: Number(document.getElementById(`zone-bdt-${id}`).value),
+      feeUsd: Number(document.getElementById(`zone-usd-${id}`).value)
+    }), 'Zone fee saved', rerender);
+  });
+  on('[data-save-window]', 'click', (e) => {
+    const id = e.currentTarget.dataset.saveWindow;
+    act(api.patch(`/admin/windows/${id}`, { capacity: Number(document.getElementById(`window-cap-${id}`).value) }),
+      'Capacity saved', rerender);
+  });
+  on('#admin-override-form', 'submit', (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    act(api.put('/admin/slots', {
+      date: form.get('date'),
+      windowId: form.get('windowId') || null,
+      capacity: numberOrNull(form.get('capacity')),
+      blocked: form.get('blocked') === 'on'
+    }), 'Delivery rule saved', rerender);
+  });
+  on('[data-remove-override]', 'click', (e) => {
+    act(api.delete(`/admin/slots/${e.currentTarget.dataset.removeOverride}`), 'Rule removed', rerender);
+  });
+  on('#admin-threshold-form', 'submit', (e) => {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    act(api.patch('/admin/settings', {
+      freeDeliveryThresholdBdt: Number(form.get('bdt')),
+      freeDeliveryThresholdUsd: Number(form.get('usd'))
+    }), 'Free delivery threshold saved', rerender);
+  });
+
+  // Users
+  on('[data-user-role]', 'change', (e) => {
+    act(api.patch(`/admin/users/${e.currentTarget.dataset.userRole}`, { role: e.currentTarget.value }), 'Role updated', rerender);
+  });
 }

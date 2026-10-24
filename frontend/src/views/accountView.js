@@ -188,7 +188,7 @@ export function renderAccountView() {
                     </div>
                   </div>
                   <div class="flex items-center gap-2">
-                    ${user.role === 'admin' ? `<button data-nav="admin" class="px-3 py-1.5 bg-[#000000] text-white hover:bg-[#785748] rounded text-xs font-label-interactive">Admin console</button>` : ''}
+                    ${['staff', 'admin'].includes(user.role) ? `<button data-nav="admin" class="px-3 py-1.5 bg-[#000000] text-white hover:bg-[#785748] rounded text-xs font-label-interactive">Admin console</button>` : ''}
                     <button id="logout-btn" class="px-3 py-1.5 border border-[#d1c4bd] hover:bg-[#eae8e5] rounded text-xs font-label-interactive">Sign Out</button>
                   </div>
                 </div>

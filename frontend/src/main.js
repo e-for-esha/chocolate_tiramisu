@@ -67,7 +67,7 @@ import {
 import { renderGalleryView } from './views/galleryView.js';
 import { renderContactView, contactDraft, contactSending, setContactStatus, clearContactDraft } from './views/contactView.js';
 import { renderInfoView } from './views/infoView.js';
-import { renderAdminView, setAdminState } from './views/adminView.js';
+import { renderAdminView, bindAdminHandlers, loadAdminTab, adminState, isStaff } from './views/adminView.js';
 import { renderTrackView, setTrackLookup, prefillTrackLookup } from './views/trackView.js';
 import { 
   renderWishlistModal, 
@@ -80,7 +80,6 @@ import {
 import { toggleCustomDropdown, closeAllCustomDropdowns, openDropdowns } from './components/customSelect.js';
 import { renderPreloader, syncPreloaderProgress } from './components/preloader.js';
 import { renderBkashModal, bindBkashModal, openBkash, isBkashOpen } from './components/bkashModal.js';
-import { updateOrderStatus, updateOrderPayment } from './store/orders.js';
 import { normalizePhone } from './data/delivery.js';
 import { delivery, loadDeliveryOptions, loadSlots } from './store/delivery.js';
 import { api } from './api.js';
@@ -288,6 +287,11 @@ function renderApp() {
   `;
 
   attachEventHandlers();
+  bindAdminHandlers(renderApp);
+  // First visit to a console tab: fetch its data
+  if (state.activePage === 'admin' && isStaff() && !adminState.data[adminState.tab] && !adminState.loading && !adminState.error) {
+    loadAdminTab(renderApp);
+  }
   if (focusId) {
     const el = document.getElementById(focusId);
     if (el) {
@@ -888,46 +892,6 @@ function attachEventHandlers() {
       ).then(renderApp);
     });
   }
-
-  // Admin console
-  document.querySelectorAll('[data-admin-tab]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      setAdminState({ tab: btn.getAttribute('data-admin-tab') });
-      renderApp();
-    });
-  });
-  document.getElementById('admin-status-filter')?.addEventListener('change', (e) => {
-    setAdminState({ status: e.target.value });
-    renderApp();
-  });
-  document.getElementById('admin-date-filter')?.addEventListener('change', (e) => {
-    setAdminState({ date: e.target.value });
-    renderApp();
-  });
-  document.getElementById('admin-clear-date')?.addEventListener('click', () => {
-    setAdminState({ date: '' });
-    renderApp();
-  });
-  document.querySelectorAll('[data-admin-advance]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      updateOrderStatus(btn.getAttribute('data-admin-advance'), btn.getAttribute('data-next'));
-      showToast('Order status updated');
-    });
-  });
-  document.querySelectorAll('[data-admin-cod-paid]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      updateOrderPayment(btn.getAttribute('data-admin-cod-paid'), 'paid');
-      showToast('Cash payment recorded');
-    });
-  });
-  document.querySelectorAll('[data-admin-cancel]').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const number = btn.getAttribute('data-admin-cancel');
-      const order = updateOrderStatus(number, 'cancelled');
-      if (order?.paymentStatus === 'paid') updateOrderPayment(number, 'refunded');
-      showToast(`Order ${number} cancelled`);
-    });
-  });
 
   // Profile and saved address
   const profileForm = document.getElementById('profile-form');
