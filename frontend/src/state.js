@@ -15,7 +15,7 @@ export const state = {
   mobileMenuOpen: false,
   mobileMenuClosing: false,
   mobileMenuTimeout: null,
-  currency: 'BDT', // 'BDT' (৳), 'USD' ($), 'EUR' (€)
+  currency: 'BDT', // 'BDT' (৳) or 'USD' ($)
   cart: [
   ],
   wishlist: [],
@@ -28,8 +28,6 @@ export const state = {
   ribbonColor: '#241913',
   deliveryFeeBdt: 480,
   deliveryFeeUsd: 5.00,
-  deliveryFeeEur: 5.00,
-  paymentMethod: 'bKash',
   user: loadUser(), // { name, email, city, phone, address }
   freeShippingThresholdBdt: 3500,
   freeShippingThresholdUsd: 85,
@@ -103,9 +101,13 @@ function randomNavigationDuration() {
 
 // Kick off a page load curtain. Callers render once afterwards; this never
 // notifies on its own so a navigation stays a single re-render.
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const REDUCED_MOTION_LOAD_MS = 250;
+
 export function startPageLoad(durationMs = randomNavigationDuration()) {
   if (state.pageLoadTimer) clearTimeout(state.pageLoadTimer);
-  state.pageLoadDuration = durationMs;
+  // Reduced-motion visitors skip the long curtain and just get a brief fade
+  state.pageLoadDuration = prefersReducedMotion() ? REDUCED_MOTION_LOAD_MS : durationMs;
   state.pageLoading = true;
   state.pageLoadStartedAt = performance.now();
   state.pageLoadTimer = setTimeout(() => {
@@ -167,7 +169,6 @@ export function addToCart(product, qty = 1) {
       name: product.name,
       edition: product.edition,
       subtitle: `${product.weight} • Artisanal Reserve`,
-      priceEur: product.price,
       priceUsd: product.priceUsd ?? Math.round(product.price * 0.9),
       priceBdt: product.priceBdt || 1650,
       quantity: qty,

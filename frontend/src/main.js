@@ -114,6 +114,7 @@ function completeOrder(order, payment = null) {
   saveOrder(order);
 
   confetti({
+    disableForReducedMotion: true,
     particleCount: 80,
     spread: 70,
     origin: { y: 0.6 },
@@ -316,6 +317,7 @@ function attachEventHandlers() {
       if (product) {
         addToCart(product, 1);
         confetti({
+          disableForReducedMotion: true,
           particleCount: 25,
           spread: 45,
           origin: { y: 0.8 },
@@ -995,6 +997,7 @@ function attachEventHandlers() {
       };
       addToCart(boxItem, 1);
       confetti({
+        disableForReducedMotion: true,
         particleCount: 40,
         spread: 60,
         origin: { y: 0.7 }
