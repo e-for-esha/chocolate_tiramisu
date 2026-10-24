@@ -17,4 +17,20 @@ npm run dev        # http://localhost:3000
 
 ## Run the backend
 
-Coming in Phase 2 — see [CHECKLIST.md](CHECKLIST.md).
+Requires Python 3.10+. The only dependency is Flask.
+
+```sh
+cd backend
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/flask --app app init-db          # create + seed instance/tiramisu.sqlite (--reset to start over)
+.venv/bin/flask --app app run --port 5000  # http://localhost:5000/api/health
+.venv/bin/python -m unittest discover -s tests -t .
+```
+
+Demo accounts (seeded):
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | admin@esha.local | Admin@1234 |
+| Customer | customer@esha.local | Customer@1234 |
