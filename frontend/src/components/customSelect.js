@@ -18,7 +18,7 @@ export function closeAllCustomDropdowns() {
  * @param {Object} config
  * @param {string} config.id - Unique ID
  * @param {string} config.selectedValue - Currently selected value
- * @param {Array<{value: string, label?: string, subtext?: string}>} config.options
+ * @param {Array<{value: string, label?: string, subtext?: string, disabled?: boolean}>} config.options
  * @param {string} [config.extraClass] - Extra classes
  * @param {string} [config.placeholder] - Placeholder text
  */
@@ -48,6 +48,14 @@ export function renderCustomSelect({ id, selectedValue, options, extraClass = ''
             ${options.map(opt => {
               const isSelected = opt.value === selectedValue;
               const label = opt.label || opt.value;
+              if (opt.disabled) {
+                return `
+                  <div class="px-4 py-2.5 text-[13px] md:text-[14px] flex flex-col cursor-not-allowed text-[#b0a69f]" aria-disabled="true">
+                    <span>${label}</span>
+                    ${opt.subtext ? `<span class="text-[11px]">${opt.subtext}</span>` : ''}
+                  </div>
+                `;
+              }
               return `
                 <div 
                   data-custom-select-option="${id}"

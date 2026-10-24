@@ -2,7 +2,7 @@ import { state } from '../state.js';
 import { escapeHtml } from '../utils.js';
 import { catalog } from '../store/catalog.js';
 import { VOUCHERS } from '../data/vouchers.js';
-import { ZONES, TIME_WINDOWS } from '../data/delivery.js';
+import { delivery } from '../store/delivery.js';
 import { allOrders, ORDER_STATUSES, EXIT_STATUSES, statusLabel } from '../store/orders.js';
 import { formatOrderTotal, renderOrderDetails } from '../components/orderViews.js';
 
@@ -159,13 +159,13 @@ function renderDeliveryTab() {
           <th class="${th}">Zone</th><th class="${th}">Service</th><th class="${th}">Fee</th>
         </tr></thead>
         <tbody class="divide-y divide-[#eae8e5]">
-          ${ZONES.map(z => `
+          ${delivery.zones.map(z => `
             <tr><td class="${td}">${z.name}</td><td class="${td}">${z.service}</td><td class="${td}">৳${z.feeBdt} / $${z.feeUsd.toFixed(2)}</td></tr>
           `).join('')}
         </tbody>
       </table>
     </div>
-    <p class="font-body-sm text-[12px] text-[#80756f]">Time windows: ${TIME_WINDOWS.map(w => w.label).join(' • ')}. Per-window capacity is managed once the backend is connected.</p>
+    <p class="font-body-sm text-[12px] text-[#80756f]">Time windows: ${delivery.windows.map(w => w.label).join(' • ')}. Per-window capacity is managed once the backend is connected.</p>
   `;
 }
 

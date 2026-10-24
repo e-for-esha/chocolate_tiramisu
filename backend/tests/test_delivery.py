@@ -31,6 +31,10 @@ class DeliveryTests(ApiTestCase):
         self.assertEqual(dates['min'], self.tomorrow)
         self.assertEqual(dates['max'], (today_dhaka() + timedelta(days=14)).isoformat())
 
+    def test_windows(self):
+        windows = self.get('/api/delivery/windows').get_json()['windows']
+        self.assertEqual([w['id'] for w in windows], ['morning', 'afternoon', 'evening'])
+
     def test_slots_open_tomorrow_but_not_today_or_too_far(self):
         self.assertTrue(all(s['available'] for s in self.slots(self.tomorrow).values()))
         self.assertFalse(any(s['available'] for s in self.slots(today_dhaka().isoformat()).values()))

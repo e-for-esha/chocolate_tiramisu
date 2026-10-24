@@ -16,7 +16,6 @@ import {
   pageFromLocation,
   FIRST_LOAD_MS,
   showToast,
-  buildOrderDraft,
   saveGift,
   setCartZone,
   loadCart,
@@ -68,55 +67,39 @@ import {
 import { toggleCustomDropdown, closeAllCustomDropdowns, openDropdowns } from './components/customSelect.js';
 import { renderPreloader, syncPreloaderProgress } from './components/preloader.js';
 import { renderBkashModal, bindBkashModal, openBkash, isBkashOpen } from './components/bkashModal.js';
-import { generateOrderNumber, saveOrder, updateOrderStatus, updateOrderPayment } from './store/orders.js';
-import { findZone, findTimeWindow, normalizePhone } from './data/delivery.js';
+import { updateOrderStatus, updateOrderPayment } from './store/orders.js';
+import { normalizePhone } from './data/delivery.js';
+import { delivery, loadDeliveryOptions, loadSlots } from './store/delivery.js';
+import { api } from './api.js';
 import { getFieldError, setFieldError, syncFieldError, shakeField, validateFields } from './formValidation.js';
 
 const root = document.getElementById('root');
 
 const LOCAL_ADMIN_EMAIL = 'admin@esha.local';
 
-// The order waiting on the bKash window, if any
-let pendingOrder = null;
+const CHECKOUT_FIELD_IDS = {
+  email: 'checkout-email',
+  phone: 'checkout-phone',
+  recipientName: 'checkout-name',
+  address: 'checkout-address',
+  deliveryDate: 'checkout-date'
+};
 
-function createOrderFromCheckout() {
-  const zone = findZone(checkoutFormData.zone);
-  const placedAt = new Date().toISOString();
-  return {
-    ...buildOrderDraft(),
-    number: generateOrderNumber(),
-    createdAt: placedAt,
-    email: checkoutFormData.email.trim(),
-    phone: checkoutFormData.phone,
-    recipientName: checkoutFormData.recipientName.trim(),
-    zoneId: zone.id,
-    zoneName: zone.name,
-    address: checkoutFormData.address.trim(),
-    instructions: checkoutFormData.instructions.trim(),
-    date: checkoutFormData.deliveryDate,
-    timeWindow: findTimeWindow(checkoutFormData.timeWindow).label,
-    method: checkoutFormData.paymentMethod,
-    paymentStatus: 'pending',
-    trxId: null,
-    status: 'placed',
-    events: [{ status: 'placed', at: placedAt }]
-  };
+// Put the API's per-field messages next to the matching inputs
+function showFieldErrors(fields, idMap) {
+  let first = null;
+  Object.entries(fields || {}).forEach(([name, message]) => {
+    const el = document.getElementById(idMap[name]);
+    if (!el) return;
+    shakeField(el);
+    setFieldError(el, message);
+    first = first || el;
+  });
+  first?.focus();
 }
 
-// Payment settled (bKash) or deferred (COD): confirm, save, celebrate, empty the tray
-function completeOrder(order, payment = null) {
-  const confirmedAt = new Date().toISOString();
-  order.status = 'confirmed';
-  order.events.push({ status: 'confirmed', at: confirmedAt });
-  if (payment) {
-    order.paymentStatus = 'paid';
-    order.trxId = payment.trxId;
-    order.wallet = payment.wallet.slice(0, 3) + '*****' + payment.wallet.slice(-3);
-  } else {
-    order.paymentStatus = 'due_on_delivery';
-  }
-  saveOrder(order);
-
+// The order is confirmed (COD at once, bKash after payment): celebrate and refresh the emptied tray
+function showOrderConfirmed(order) {
   confetti({
     disableForReducedMotion: true,
     particleCount: 80,
@@ -124,7 +107,6 @@ function completeOrder(order, payment = null) {
     origin: { y: 0.6 },
     colors: ['#785748', '#241913', '#f3bd7b', '#ffffff']
   });
-
   setOrderSuccessModal({
     orderId: order.number,
     date: order.date,
@@ -133,11 +115,45 @@ function completeOrder(order, payment = null) {
     trxId: order.trxId,
     email: order.email
   });
-
-  state.cart = [];
   state.giftNote = '';
-  state.coupon = { code: '', percent: 0, applied: false };
+  state.giftNoteDirty = false;
+  loadCart();
+loadDeliveryOptions().then(renderApp).catch(err => showToast(err.message));
   renderApp();
+}
+
+let placingOrder = false;
+
+async function placeOrder() {
+  if (placingOrder) return;
+  placingOrder = true;
+  try {
+    if (state.giftNoteDirty) await saveGift('');
+    const { order, payment } = await api.post('/orders', {
+      email: checkoutFormData.email.trim(),
+      phone: checkoutFormData.phone,
+      recipientName: checkoutFormData.recipientName.trim(),
+      zone: checkoutFormData.zone,
+      address: checkoutFormData.address.trim(),
+      instructions: checkoutFormData.instructions.trim(),
+      deliveryDate: checkoutFormData.deliveryDate,
+      timeWindow: checkoutFormData.timeWindow,
+      paymentMethod: checkoutFormData.paymentMethod
+    });
+    if (payment) {
+      openBkash(payment, order);
+      renderApp();
+    } else {
+      showOrderConfirmed(order);
+    }
+  } catch (err) {
+    showToast(err.message);
+    showFieldErrors(err.fields, CHECKOUT_FIELD_IDS);
+    // A full or closed slot may have changed since the page loaded
+    if (err.code === 'slot_unavailable') loadSlots(checkoutFormData.deliveryDate).then(renderApp);
+  } finally {
+    placingOrder = false;
+  }
 }
 
 function renderApp() {
@@ -215,14 +231,7 @@ function renderApp() {
       }
     }
   }
-  bindBkashModal({
-    rerender: renderApp,
-    onPaid: (payment) => {
-      const order = pendingOrder;
-      pendingOrder = null;
-      if (order) completeOrder(order, payment);
-    }
-  });
+  bindBkashModal({ rerender: renderApp, onPaid: showOrderConfirmed });
   document.body.classList.toggle('overflow-hidden', state.mobileMenuOpen || state.pageLoading || isBkashOpen());
   syncPreloaderProgress();
 }
@@ -531,6 +540,17 @@ function attachEventHandlers() {
   bindInput('checkout-address', 'address');
   bindInput('checkout-instructions', 'instructions');
   bindInput('checkout-date', 'deliveryDate');
+  // Each date has its own window availability
+  document.getElementById('checkout-date')?.addEventListener('change', (e) => {
+    loadSlots(e.target.value).then((slots) => {
+      const chosen = slots.find(slot => slot.id === checkoutFormData.timeWindow);
+      if (chosen && !chosen.available) {
+        const open = slots.find(slot => slot.available);
+        if (open) checkoutFormData.timeWindow = open.id;
+      }
+      renderApp();
+    }).catch(err => showToast(err.message));
+  });
   bindInput('checkout-timewindow', 'timeWindow');
 
   const checkoutFields = ['checkout-email', 'checkout-phone', 'checkout-name', 'checkout-address', 'checkout-date']
@@ -581,15 +601,7 @@ function attachEventHandlers() {
         return;
       }
 
-      const order = createOrderFromCheckout();
-      if (order.method === 'bKash') {
-        pendingOrder = order;
-        const totals = order.totals;
-        openBkash(state.currency === 'BDT' ? `৳${totals.totalBdt.toLocaleString()}` : `$${totals.totalUsd.toFixed(2)}`);
-        renderApp();
-      } else {
-        completeOrder(order);
-      }
+      placeOrder();
     });
   }
 

@@ -1,25 +1,36 @@
 import { state, getCartTotals, setCartZone } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
 import { renderBoxDetails, escapeHtml, ribbonName } from '../utils.js';
-import { ZONES, TIME_WINDOWS, deliveryDateRange, BD_PHONE_PATTERN, findZone } from '../data/delivery.js';
+import { BD_PHONE_PATTERN } from '../data/delivery.js';
+import { delivery, findZone } from '../store/delivery.js';
 
-const zoneOptions = () => ZONES.map(z => ({
+const zoneOptions = () => delivery.zones.map(z => ({
   value: z.id,
   label: z.name,
   subtext: `${z.service} • ৳${z.feeBdt} / $${z.feeUsd.toFixed(2)}`
 }));
 
-const timeOptions = () => TIME_WINDOWS.map(w => ({ value: w.id, label: w.label, subtext: w.subtext }));
+// Windows for the chosen date, with full or closed ones greyed out
+const timeOptions = () => {
+  const slots = delivery.slots[checkoutFormData.deliveryDate];
+  if (!slots) return delivery.windows.map(w => ({ value: w.id, label: w.label, subtext: w.subtext }));
+  return slots.map(s => ({
+    value: s.id,
+    label: s.label,
+    subtext: s.available ? s.subtext : s.reason,
+    disabled: !s.available
+  }));
+};
 
 export let checkoutFormData = {
   email: '',
   phone: '',
   recipientName: '',
-  zone: ZONES[0].id,
+  zone: '',
   address: '',
   instructions: '',
   deliveryDate: '',
-  timeWindow: TIME_WINDOWS[0].id,
+  timeWindow: '',
   paymentMethod: 'bKash'
 };
 
@@ -41,10 +52,9 @@ function prefillFromUser() {
   fill('address', address.street);
   fill('instructions', address.instructions);
   if (!checkoutFormData.prefilled) {
-    if (address.zoneId) {
-      const zone = findZone(address.zoneId);
-      checkoutFormData.zone = zone.id;
-      setCartZone(zone.id);
+    if (address.zoneId && findZone(address.zoneId)) {
+      checkoutFormData.zone = address.zoneId;
+      setCartZone(address.zoneId);
     }
     if (address.windowId) checkoutFormData.timeWindow = address.windowId;
     checkoutFormData.prefilled = true;
@@ -52,10 +62,15 @@ function prefillFromUser() {
 }
 
 export function renderCheckoutView() {
+  if (!delivery.dates) {
+    return `<div class="flex min-h-[50vh] items-center justify-center font-body-md text-[14px] text-[#4e4540]" role="status">Loading delivery options…</div>`;
+  }
   prefillFromUser();
+  if (!checkoutFormData.zone) checkoutFormData.zone = delivery.zones[0]?.id || '';
+  if (!checkoutFormData.timeWindow) checkoutFormData.timeWindow = delivery.windows[0]?.id || '';
   const totals = getCartTotals();
   const isBdt = state.currency === 'BDT';
-  const dates = deliveryDateRange();
+  const dates = delivery.dates;
 
   const subtotalStr = isBdt ? `৳${totals.subtotalBdt.toLocaleString()}` : `$${totals.subtotalUsd.toFixed(2)}`;
   const shippingStr = totals.isFreeDelivery ? 'Free' : (isBdt ? `৳${totals.shippingBdt}` : `$${totals.shippingUsd.toFixed(2)}`);

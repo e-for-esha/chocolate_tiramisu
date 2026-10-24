@@ -3,7 +3,8 @@ import { renderCustomSelect } from '../components/customSelect.js';
 import { escapeHtml } from '../utils.js';
 import { ordersForEmail } from '../store/orders.js';
 import { renderOrderTimeline, renderOrderRow, isActiveOrder } from '../components/orderViews.js';
-import { ZONES, TIME_WINDOWS, BD_PHONE_PATTERN } from '../data/delivery.js';
+import { BD_PHONE_PATTERN } from '../data/delivery.js';
+import { delivery } from '../store/delivery.js';
 
 export const CITY_OPTIONS = [
   { value: 'Milano (Via Monte Napoleone)', label: 'Milano', subtext: 'Via Monte Napoleone Atelier' },
@@ -214,8 +215,8 @@ export function renderAccountView() {
                     ${profileInput('profile-phone', 'Phone', user.phone, `type="tel" inputmode="tel" autocomplete="tel" pattern="${BD_PHONE_PATTERN}" data-pattern-message="Enter a Bangladeshi mobile number, e.g. 01712345678."`)}
                     ${profileSelect('profile-city', 'Preferred atelier city', CITY_OPTIONS.map(c => ({ value: c.value, label: c.label })), user.city)}
                     ${profileInput('address-recipient', 'Recipient name', address.recipientName, 'autocomplete="name"')}
-                    ${profileSelect('address-zone', 'Delivery zone', ZONES.map(z => ({ value: z.id, label: z.name })), address.zoneId)}
-                    ${profileSelect('address-window', 'Preferred time window', TIME_WINDOWS.map(w => ({ value: w.id, label: w.label })), address.windowId)}
+                    ${profileSelect('address-zone', 'Delivery zone', [{ value: '', label: 'Choose a zone' }, ...delivery.zones.map(z => ({ value: z.id, label: z.name }))], address.zoneId)}
+                    ${profileSelect('address-window', 'Preferred time window', [{ value: '', label: 'No preference' }, ...delivery.windows.map(w => ({ value: w.id, label: w.label }))], address.windowId)}
                   </div>
                   ${profileInput('address-street', 'Street address', address.street, 'autocomplete="street-address"')}
                   ${profileInput('address-instructions', 'Delivery instructions (optional)', address.instructions, 'maxlength="300"')}

@@ -97,6 +97,12 @@ def zones():
     return jsonify({'zones': [serialize_zone(r) for r in rows]})
 
 
+@bp.get('/windows')
+def windows():
+    rows = query_all('SELECT * FROM time_windows ORDER BY sort_order')
+    return jsonify({'windows': [{'id': r['id'], 'label': r['label'], 'subtext': r['subtext']} for r in rows]})
+
+
 @bp.get('/dates')
 def dates():
     first, last = date_range()
