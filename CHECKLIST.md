@@ -33,7 +33,7 @@ One commit per finished task.
 - [x] 2.6 Account: profile, addresses, wishlist
 - [x] 2.7 Orders: create, list, detail, guest tracking, cancel before production, status events
 - [x] 2.8 Simulated bKash: create payment, OTP + PIN confirm, 120 s expiry, failure test number, `TRX` ids
-- [ ] 2.9 Contact enquiries + simulated email/SMS outbox
+- [x] 2.9 Contact enquiries + simulated email/SMS outbox
 - [ ] 2.10 Admin API with role check (products, vouchers, zones, slots, orders)
 - [ ] 2.11 Tests (`unittest` + Flask test client) for totals, vouchers, slots, orders, payments
 
