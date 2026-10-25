@@ -58,7 +58,7 @@ Catalog browsing and search; custom tasting boxes; persistent tray with vouchers
 
 \subsection{Constraints}
 \begin{itemize}
-  \item Frontend: Vite, Tailwind CSS and plain JavaScript. Backend: Python Flask with SQLite; no other backend packages.
+  \item Frontend: Vite, Tailwind CSS and plain JavaScript. Backend: Python, in two interchangeable implementations of the same API: Flask with SQLite (no packages beyond Flask), and FastAPI with SQLite or PostgreSQL.
   \item Prices are stored in whole taka (BDT) and whole US dollars; BDT is the currency of record.
   \item No real payment credentials are processed; the bKash PIN is never stored.
 \end{itemize}
@@ -141,11 +141,14 @@ Placed $\to$ Confirmed (bKash paid or COD chosen) $\to$ In production $\to$ Disp
 \subsection{Logical database requirements}
 Main entities: User, Product, Box option, Cart and Cart item, Voucher, Delivery zone, Time window and Slot override, Order, Order item, Order event, Payment, Enquiry, Outbox message, Audit log entry.
 
+The Flask backend stores them in SQLite. The FastAPI backend stores them in SQLite (the default) or PostgreSQL~12+, chosen by the \texttt{DATABASE\_URL} setting (\texttt{sqlite:///\ldots} or \texttt{postgresql://\ldots}); both databases use the same tables and columns. Emails and voucher codes compare case-insensitively in either database.
+
 \subsection{Non-functional requirements}
 \begin{tabularx}{\linewidth}{@{}lL@{}}
 \textbf{Performance} & Common API calls answer in under 300\,ms on a local server. \\
 \textbf{Security} & Hashed passwords; HTTP-only, SameSite session cookies; writes require a custom header and JSON (CSRF guard); sign-in endpoints rate-limited; server-side validation and escaped output. \\
 \textbf{Reliability} & Slot booking and order creation run in one transaction so capacity cannot be oversold. \\
+\textbf{Portability} & The FastAPI backend runs unchanged on SQLite or PostgreSQL; switching needs only \texttt{DATABASE\_URL}. \\
 \textbf{Usability} & Purchase completes in four pages or fewer; inline field errors. \\
 \textbf{Accessibility} & Keyboard operable, labelled controls, respects reduced-motion settings. \\
 \textbf{Maintainability} & Automated backend tests for catalog, cart, vouchers, slots, orders, payments and admin. \\
