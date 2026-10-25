@@ -1,0 +1,470 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{nosep,leftmargin=1.4em}
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.25}
+
+% Requirement table: ID | requirement | priority, breaking across pages
+\newenvironment{reqtable}{%
+  \begin{longtable}{@{}>{\raggedright\arraybackslash}p{0.13\linewidth}>{\raggedright\arraybackslash}p{0.70\linewidth}>{\raggedright\arraybackslash}p{0.11\linewidth}@{}}
+  \hline \textbf{ID} & \textbf{Requirement} & \textbf{Priority} \\ \hline \endhead
+  \hline \endfoot
+}{\end{longtable}}
+
+% Two-column definition table
+\newenvironment{deftable}[1][0.24]{%
+  \begin{longtable}{@{}>{\raggedright\arraybackslash}p{#1\linewidth}>{\raggedright\arraybackslash}p{\dimexpr0.96\linewidth-#1\linewidth\relax}@{}}
+}{\end{longtable}}
+
+\title{Software Requirements Specification\\[4pt]\large Chocolate Tiramisu by Esha --- Online Store}
+\author{}
+\date{Version 1.0}
+
+\begin{document}
+\maketitle
+\tableofcontents
+\newpage
+
+% ===========================================================================
+\section{Introduction}
+
+\subsection{Purpose}
+This document specifies the functional and non-functional requirements of the Chocolate Tiramisu by Esha online store: a web storefront, a backend REST API and an admin console. It is the agreed baseline for design, implementation, testing and acceptance, and is written for developers, testers and the project owner.
+
+\subsection{Scope}
+The system lets customers in Dhaka browse chilled artisanal tiramisu, build custom tasting boxes, reserve a delivery date and time window, and pay with a simulated bKash flow or Cash on Delivery. Customers can create accounts, track orders and contact the atelier. Staff and administrators run day-to-day operations from an admin console: orders, products, vouchers, delivery capacity, messages and user roles.
+
+This is a university project. No real payment provider, email service or SMS gateway is connected: payments are simulated, and emails and SMS are stored in an outbox instead of being sent.
+
+\textbf{Out of scope:} real payment processing, native mobile apps, delivery outside Dhaka, third-party sign-in (e.g.\ Google), loyalty points and product reviews written by customers.
+
+\subsection{Definitions and abbreviations}
+\begin{deftable}
+\textbf{Atelier} & The tiramisu kitchen and brand (Milano, Roma and London are brand locations only) \\
+\textbf{Tray} & The shopping cart \\
+\textbf{Vault} & The signed-in customer's account area \\
+\textbf{Tasting box} & A custom box of 4 or 6 mini tins whose flavors the customer chooses \\
+\textbf{Reservation number} & Customer-facing order number: \texttt{ESH-} followed by 6 digits \\
+\textbf{Zone} & A Dhaka delivery area with its own delivery fee \\
+\textbf{Time window} & Delivery slot: Morning 10:00--13:00, Afternoon 14:00--17:00, Evening 18:00--21:00 \\
+\textbf{Slot} & One time window on one date, with a limited number of orders \\
+\textbf{Voucher} & Discount code applied to the tray \\
+\textbf{Outbox} & Database table that stores simulated emails and SMS \\
+\textbf{bKash} & Bangladeshi mobile wallet; its checkout is simulated in this system \\
+\textbf{OTP} & One-time password (verification code) \\
+\textbf{COD} & Cash on Delivery \\
+\textbf{BDT / USD} & Bangladeshi taka / US dollar \\
+\textbf{API} & Application programming interface (here: JSON over HTTPS) \\
+\textbf{SPA} & Single-page application \\
+\textbf{CSRF} & Cross-site request forgery \\
+\textbf{FR / NFR} & Functional / non-functional requirement \\
+\end{deftable}
+
+\subsection{Requirement priority}
+\begin{itemize}
+  \item \textbf{Must} --- required for the system to be accepted.
+  \item \textbf{Should} --- important; expected in the release but not blocking.
+  \item \textbf{Could} --- desirable; may be deferred.
+\end{itemize}
+
+\subsection{Overview}
+Section~2 describes the product, its users and its constraints. Section~3 lists the specific requirements: external interfaces, functional requirements by module, the order lifecycle, performance, data and quality attributes. Appendix~A gives release phases and acceptance criteria; Appendix~B lists the demo data.
+
+% ===========================================================================
+\section{Overall Description}
+
+\subsection{Product perspective}
+The system is new and self-contained. It has three parts:
+\begin{itemize}
+  \item \textbf{Storefront} --- a single-page web application served as static files. Each page has its own URL path (e.g.\ \texttt{/menu}, \texttt{/checkout}).
+  \item \textbf{Backend API} --- a REST service returning JSON under \texttt{/api}. It owns all prices, totals, stock of delivery slots, orders and payments.
+  \item \textbf{Database} --- a relational database (SQLite for development, PostgreSQL in production) holding catalog, users, carts, orders and messages.
+\end{itemize}
+The admin console is part of the storefront (\texttt{/admin}) and uses role-protected API routes. The storefront talks only to the API; the API does not call any external service.
+
+\subsection{Product functions}
+\begin{itemize}
+  \item Browse, search, filter, sort and page through the catalog.
+  \item Build a custom 4- or 6-piece tasting box.
+  \item Keep a tray that survives reloads and sign-in; apply vouchers; add a gift note.
+  \item Check out with a delivery zone, date and time window that still has capacity.
+  \item Pay with a simulated bKash flow or choose Cash on Delivery.
+  \item Sign up, sign in, reset a forgotten password, edit a profile and saved address, keep a wishlist.
+  \item See order history and a status timeline; track an order as a guest.
+  \item Send an enquiry to the atelier.
+  \item Staff: move orders through production and delivery, record cash, cancel orders, read messages.
+  \item Admins: manage products, vouchers, delivery fees and capacity, free-delivery thresholds and user roles; review an audit log.
+\end{itemize}
+
+\subsection{User characteristics}
+\begin{deftable}
+\textbf{Guest} & Unauthenticated visitor. Browses, uses the tray and wishlist (kept in the browser), checks out, tracks an order by number and email. \\
+\textbf{Customer} & Registered and signed in. All guest functions plus profile, saved address, saved wishlist, order history and order cancellation. \\
+\textbf{Staff} & Kitchen and dispatch team. Lists orders, advances order status, records COD cash, cancels orders before production, reads enquiries and the outbox. \\
+\textbf{Admin} & Owner or manager. Everything staff can do, plus products, vouchers, delivery settings, user roles and the audit log. \\
+\end{deftable}
+No technical skill is assumed for guests and customers. Staff and admins are trained on the console.
+
+\subsection{Operating environment}
+\begin{itemize}
+  \item \textbf{Client:} current Chrome, Safari, Firefox and Edge on desktop and mobile; screens from 320\,px wide.
+  \item \textbf{Frontend hosting:} any static host (e.g.\ Netlify) that forwards \texttt{/api/*} to the backend and serves \texttt{index.html} for all other paths.
+  \item \textbf{Backend:} Python 3.10+ running the API (e.g.\ on FastAPI Cloud or in a Docker container).
+  \item \textbf{Database:} SQLite file for development; PostgreSQL in production, selected with a \texttt{DATABASE\_URL} setting.
+\end{itemize}
+
+\subsection{Design and implementation constraints}
+\begin{itemize}
+  \item Storefront: Vite, Tailwind CSS and plain JavaScript; no front-end framework.
+  \item Backend: Python FastAPI with a minimal set of dependencies; SQL written once for both SQLite and PostgreSQL.
+  \item Every price is stored as whole taka and whole US dollars per product; BDT is the currency of record.
+  \item All totals are computed by the server; the storefront only displays them.
+  \item No real payment credentials are processed. The bKash PIN is never stored; the OTP and full wallet number are deleted when a payment finishes.
+  \item In development the storefront dev server proxies \texttt{/api} to the backend so the session cookie is same-origin.
+\end{itemize}
+
+\subsection{Assumptions and dependencies}
+\begin{itemize}
+  \item Delivery is within Dhaka only.
+  \item The business supplies product photos, prices, zones and fees; demo values are seeded (Appendix~B).
+  \item Demo mode is enabled for presentations: the API returns simulated secrets (bKash OTP, password-reset token) to the storefront so the flows can be shown without email or SMS.
+\end{itemize}
+
+% ===========================================================================
+\section{Specific Requirements}
+
+\subsection{External interface requirements}
+
+\subsubsection{User interfaces}
+The storefront uses an editorial style (cream background, espresso-brown accents, serif display type). Every page is responsive, keyboard operable and has a branded loading screen. The header shows navigation, a BDT/USD currency switch, and wishlist, tray and account buttons.
+
+\begin{deftable}[0.22]
+\textbf{Page (URL)} & \textbf{Purpose} \\ \hline
+Home (\texttt{/}) & Brand story, craft pillars, featured creations, cold-chain information, testimonials \\
+Menu (\texttt{/menu}) & Catalog with search, filters, sort and pagination; seasonal feature \\
+Build a Box (\texttt{/build-box}) & Custom tasting box builder \\
+Cart (\texttt{/cart}) & Tray, gift note, ribbon, voucher, free-delivery progress, totals \\
+Checkout (\texttt{/checkout}) & Contact, delivery, schedule and payment; order summary \\
+Account (\texttt{/account}) & Sign in, sign up, password reset; order history, profile, wishlist \\
+Track (\texttt{/track}) & Guest order tracking \\
+Gallery (\texttt{/gallery}) & Visual journal stories \\
+Contact (\texttt{/contact}) & Enquiry form \\
+Content pages & Delivery, Allergen Guide, Corporate Gifting, Masterclasses, Privacy, Terms \\
+Admin (\texttt{/admin}) & Staff and admin console \\
+\end{deftable}
+
+\subsubsection{Software interfaces}
+The API exchanges JSON under \texttt{/api}. Errors return an HTTP status and a body \texttt{\{"error": \{"code", "message", "fields"\}\}} so the storefront can show field-level messages.
+
+\begin{deftable}[0.18]
+\textbf{Area} & \textbf{Routes} \\ \hline
+Health & \texttt{GET /api/health} \\
+Auth & \texttt{POST /auth/signup}, \texttt{/auth/signin}, \texttt{/auth/signout}, \texttt{/auth/password/forgot}, \texttt{/auth/password/reset}; \texttt{GET /auth/me} \\
+Account & \texttt{PATCH /me}; \texttt{GET}, \texttt{POST /wishlist}; \texttt{DELETE /wishlist/\{product\}} \\
+Catalog & \texttt{GET /products}, \texttt{/products/featured}, \texttt{/products/\{id\}}, \texttt{/box/options} \\
+Cart & \texttt{GET /cart}; \texttt{POST /cart/items}; \texttt{PATCH}, \texttt{DELETE /cart/items/\{id\}}; \texttt{PUT /cart/gift}; \texttt{POST}, \texttt{DELETE /cart/voucher} \\
+Delivery & \texttt{GET /delivery/zones}, \texttt{/delivery/windows}, \texttt{/delivery/dates}, \texttt{/delivery/slots?date=} \\
+Orders & \texttt{POST /orders}; \texttt{GET /orders}, \texttt{/orders/\{number\}}, \texttt{/orders/track}; \texttt{POST /orders/\{number\}/cancel} \\
+Payments & \texttt{GET /payments/\{id\}}; \texttt{POST /payments/\{id\}/wallet}, \texttt{/otp}, \texttt{/confirm}, \texttt{/cancel} \\
+Enquiries & \texttt{POST /enquiries} \\
+Admin & \texttt{/admin/orders}, \texttt{/admin/products}, \texttt{/admin/vouchers}, \texttt{/admin/delivery}, \texttt{/admin/zones}, \texttt{/admin/windows}, \texttt{/admin/slots}, \texttt{/admin/settings}, \texttt{/admin/users}, \texttt{/admin/outbox}, \texttt{/admin/enquiries}, \texttt{/admin/audit} \\
+\end{deftable}
+
+\subsubsection{Communication interfaces}
+All traffic uses HTTPS in production. The sign-in session is a signed, HTTP-only cookie. In production the static host forwards \texttt{/api/*} to the backend so the cookie stays same-site.
+
+% ---------------------------------------------------------------------------
+\subsection{Functional requirements}
+
+\subsubsection{General storefront (FR-GEN)}
+\begin{reqtable}
+FR-GEN-01 & The storefront shall provide the pages listed in Section~3.1.1, each at its own URL, so that reload, back/forward and shared links open the same page. & Must \\
+FR-GEN-02 & The header shall show navigation, a BDT/USD currency switch and live wishlist and tray counters on every page. & Must \\
+FR-GEN-03 & Switching currency shall update every price without a page reload. & Must \\
+FR-GEN-04 & On screens narrower than 768\,px, navigation shall collapse into a menu panel that closes on Escape, outside click or resize to desktop. & Must \\
+FR-GEN-05 & User actions (add to tray, wishlist change, voucher result, sign-in, errors) shall be confirmed with a short toast message. & Should \\
+FR-GEN-06 & A branded loading screen shall show on first load and between pages; it shall be shortened for users who prefer reduced motion. & Could \\
+\end{reqtable}
+
+\subsubsection{Catalog (FR-CAT)}
+\begin{reqtable}
+FR-CAT-01 & The system shall store products with name, edition, category (tins, cakes, flights), description, weight, portion (individual, shareable, ceremonial), flavor notes, dietary tags (decaf, gluten-friendly, alcohol-free), badge, image, BDT and USD price, rating, review count, featured flag and active flag. & Must \\
+FR-CAT-02 & The Menu shall list active products 12 per page with numbered pagination and a ``Showing X--Y of N'' count. & Must \\
+FR-CAT-03 & Users shall search by text matching name, description or a flavor note. & Must \\
+FR-CAT-04 & Users shall filter by category, flavor (any selected), portion, budget (under BDT 1,400; BDT 1,400--2,800; over BDT 2,800) and dietary tags (all selected). & Must \\
+FR-CAT-05 & Users shall sort by Featured, Price low--high, Price high--low and Top rated. & Must \\
+FR-CAT-06 & Changing a filter shall return to page 1; ``Reset filters'' shall clear all filters; an empty result shall offer to clear them. & Must \\
+FR-CAT-07 & Search, filtering, sorting and pagination shall run on the server; the storefront shall show loading and error states and ignore responses to outdated searches. & Must \\
+FR-CAT-08 & The Home and Menu pages shall show the products marked as featured by an admin. & Should \\
+FR-CAT-09 & Inactive products shall not appear anywhere in the storefront and cannot be added to the tray. & Must \\
+\end{reqtable}
+
+\subsubsection{Build a Box (FR-BOX)}
+\begin{reqtable}
+FR-BOX-01 & Users shall choose a box size: Milanese Quartet (4 tins, BDT 1,370 / \$35) or Grand Tasting (6 tins, BDT 1,980 / \$50). Sizes and prices come from the server. & Must \\
+FR-BOX-02 & Users shall assign a flavor to every slot from the server's list of box flavors (6 at launch). & Must \\
+FR-BOX-03 & Users shall choose a ribbon (Espresso, Raw Linen, Caramel), toggle a gold wax seal and write a card message of up to 250 characters. & Must \\
+FR-BOX-04 & Adding the box shall store size, flavors, ribbon, wax seal and message on its own tray line; the tray, checkout and order shall show these details. & Must \\
+FR-BOX-05 & The server shall reject boxes with a wrong size, empty or unknown flavors, an unknown ribbon or a message over 250 characters. & Must \\
+\end{reqtable}
+
+\subsubsection{Tray (FR-CART)}
+\begin{reqtable}
+FR-CART-01 & Users shall add products to the tray; adding a product already in the tray shall increase its quantity. & Must \\
+FR-CART-02 & Users shall increase, decrease and remove lines; quantity 0 removes the line; a line holds at most 20. & Must \\
+FR-CART-03 & The tray shall persist across reloads: per browser session for guests and per account for customers. & Must \\
+FR-CART-04 & On sign-in, a guest tray shall be merged into the account's tray. & Must \\
+FR-CART-05 & The tray shall show subtotal, delivery fee, discount and total exactly as returned by the server, priced for the delivery zone chosen at checkout. & Must \\
+FR-CART-06 & The tray shall show progress towards free delivery (BDT 3,500 / \$85 at launch, admin-configurable). & Must \\
+FR-CART-07 & Users shall add an optional gift note (max 250 characters, with live card preview) and choose a ribbon colour; both are saved with the tray and copied to the order. & Should \\
+FR-CART-08 & Products that become inactive shall drop out of the tray automatically. & Should \\
+\end{reqtable}
+
+\subsubsection{Vouchers and pricing (FR-PRC)}
+\begin{reqtable}
+FR-PRC-01 & The server shall compute subtotal, discount, delivery fee and total; the storefront shall never compute prices itself. & Must \\
+FR-PRC-02 & Delivery shall be free when the BDT subtotal reaches the free-delivery threshold. & Must \\
+FR-PRC-03 & Users shall apply one voucher per tray, in the cart or at checkout, and remove it. & Must \\
+FR-PRC-04 & Vouchers shall support a percentage or a fixed BDT/USD amount, optional start and end dates, a usage limit and a minimum subtotal. Launch codes: \texttt{WELCOME10} (10\%) and \texttt{ESHA2025} (BDT 400 / \$10). & Must \\
+FR-PRC-05 & An invalid, expired, exhausted or below-minimum voucher shall be refused with a clear reason and no change to totals. & Must \\
+FR-PRC-06 & Percentage discounts shall round half up; a fixed discount shall never exceed the subtotal; totals shall never be negative. & Must \\
+FR-PRC-07 & A voucher's usage count shall increase only when an order using it is confirmed. & Should \\
+\end{reqtable}
+
+\subsubsection{Checkout and delivery (FR-CHK)}
+\begin{reqtable}
+FR-CHK-01 & Checkout shall collect email, phone, recipient name, delivery zone, street address and optional delivery instructions (max 300 characters). & Must \\
+FR-CHK-02 & The phone number shall be a Bangladeshi mobile number (\texttt{01XXXXXXXXX}, optionally with \texttt{+88}); spaces and dashes shall be removed. & Must \\
+FR-CHK-03 & Users shall choose a zone with its fee: Gulshan/Banani and Dhanmondi/Lalmatia (BDT 480 / \$5), Baridhara Diplomatic Zone (BDT 580 / \$6), Uttara Sector 1--13 (BDT 680 / \$7). Fees are admin-configurable. & Must \\
+FR-CHK-04 & Users shall choose a delivery date from tomorrow up to 14 days ahead (Dhaka time). & Must \\
+FR-CHK-05 & For the chosen date, the storefront shall list the time windows and grey out those that are full or closed, with the reason. & Must \\
+FR-CHK-06 & Each window has a daily order capacity (Morning 20, Afternoon 20, Evening 15 at launch); admins can override capacity or close a window or a whole day. & Must \\
+FR-CHK-07 & Users shall choose a payment method: bKash (simulated) or Cash on Delivery. & Must \\
+FR-CHK-08 & Checkout shall show an order summary with every line, box details, gift note and totals. & Must \\
+FR-CHK-09 & Invalid fields shall be marked inline with a message, both from browser checks and from server validation. & Must \\
+FR-CHK-10 & Placing an order with an empty tray shall be refused. & Must \\
+FR-CHK-11 & Signed-in customers shall have their contact details and saved address pre-filled. & Should \\
+FR-CHK-12 & Guests shall be able to check out without an account. & Must \\
+\end{reqtable}
+
+\subsubsection{Payments (FR-PAY)}
+\begin{reqtable}
+FR-PAY-01 & No real payment provider shall be connected and no real money shall move. & Must \\
+FR-PAY-02 & Choosing bKash shall open a simulated bKash window that follows the real flow: wallet number $\to$ 6-digit OTP $\to$ 5-digit PIN $\to$ confirm. & Must \\
+FR-PAY-03 & The payment shall be completed within 120 seconds; the window shall show a countdown; an expired session shall fail. & Must \\
+FR-PAY-04 & The OTP shall be written to the outbox as an SMS; in demo mode it shall also be shown in the payment window. & Must \\
+FR-PAY-05 & Three wrong OTP or PIN entries shall fail the payment. & Should \\
+FR-PAY-06 & Wallet \texttt{01700000000} shall always fail with ``insufficient balance'' so the failure path can be shown. & Must \\
+FR-PAY-07 & A successful payment shall get a transaction id (\texttt{TRX} + 10 characters) and confirm the order. & Must \\
+FR-PAY-08 & A failed, expired or cancelled payment shall mark the order ``payment failed'', release its delivery slot and keep the tray unchanged. & Must \\
+FR-PAY-09 & Cash on Delivery shall confirm the order at once with payment ``due on delivery''; staff record the cash after delivery. & Must \\
+FR-PAY-10 & Cancelling a paid order shall mark the payment ``refunded'' (simulated). & Could \\
+FR-PAY-11 & Only the browser or account that placed the order shall be able to view or drive its payment. & Must \\
+\end{reqtable}
+
+\subsubsection{Orders and tracking (FR-ORD)}
+\begin{reqtable}
+FR-ORD-01 & Each order shall get a unique reservation number \texttt{ESH-} plus 6 digits, generated by the server. & Must \\
+FR-ORD-02 & An order shall store a snapshot of its items, prices, box details, voucher, totals, delivery details, gift note and ribbon, unaffected by later catalog changes. & Must \\
+FR-ORD-03 & Booking the slot and creating the order shall happen in one transaction so a window cannot be overbooked. & Must \\
+FR-ORD-04 & After confirmation the storefront shall show the reservation number, delivery date and window, payment method and (for bKash) the transaction id. & Must \\
+FR-ORD-05 & Every status change shall be recorded as an order event with time, actor and optional note. & Must \\
+FR-ORD-06 & Customers shall see their order history, and for an active order a timeline: Placed $\to$ Confirmed $\to$ Hand-crafting $\to$ Out for dispatch $\to$ Delivered. & Must \\
+FR-ORD-07 & Guests shall track an order with reservation number and email. & Should \\
+FR-ORD-08 & Customers shall be able to cancel an order while it is Placed or Confirmed; cancelling releases the slot. & Could \\
+\end{reqtable}
+
+\subsubsection{Accounts and authentication (FR-AUTH)}
+\begin{reqtable}
+FR-AUTH-01 & Users shall sign up with full name, email, password, password confirmation and preferred atelier city. & Must \\
+FR-AUTH-02 & Emails shall be unique and case-insensitive. & Must \\
+FR-AUTH-03 & Passwords shall have 8+ characters with a lowercase letter, an uppercase letter, a number and a symbol. The form shall show a live strength meter and rule checklist; the server shall enforce the same rules. & Must \\
+FR-AUTH-04 & The confirm-password field shall flag a mismatch shortly after typing stops and block submission. & Must \\
+FR-AUTH-05 & Users shall sign in with email and password; a wrong email or password shall give the same generic message. & Must \\
+FR-AUTH-06 & Users shall sign out from the account page. & Must \\
+FR-AUTH-07 & Users shall request a password reset by email; the system shall answer the same way whether or not the account exists. & Must \\
+FR-AUTH-08 & A reset link (\texttt{/account?reset=TOKEN}) shall be single-use, valid for 60 minutes, and written to the outbox; in demo mode the storefront may open it directly. & Must \\
+FR-AUTH-09 & Customers shall edit name, phone, preferred city and a saved delivery address (recipient, zone, street, instructions, preferred window). & Should \\
+FR-AUTH-10 & Sign-in sessions shall last up to 30 days. & Should \\
+\end{reqtable}
+
+\subsubsection{Wishlist (FR-WISH)}
+\begin{reqtable}
+FR-WISH-01 & Users shall add or remove products from a wishlist on product cards. & Should \\
+FR-WISH-02 & A wishlist panel shall list saved items with ``Move to Tray'' and ``Remove''. & Should \\
+FR-WISH-03 & Customers' wishlists shall be saved to their account; a guest's picks shall move into the account on sign-in. & Should \\
+\end{reqtable}
+
+\subsubsection{Notifications (FR-NOT)}
+\begin{reqtable}
+FR-NOT-01 & All emails and SMS shall be written to the outbox and never sent. & Must \\
+FR-NOT-02 & The system shall email a welcome message on sign-up and an order confirmation (items, delivery, payment, total) when an order is confirmed. & Must \\
+FR-NOT-03 & The system shall email the customer when an order moves to Hand-crafting, Out for dispatch or Delivered, and also send an SMS for the last two. & Should \\
+FR-NOT-04 & The system shall email the customer when an order is cancelled, noting any refund. & Should \\
+\end{reqtable}
+
+\subsubsection{Contact and content (FR-CON)}
+\begin{reqtable}
+FR-CON-01 & The Contact page shall collect name, email, topic (Reservation or delivery; Ingredients and allergens; Gifting and bespoke orders; Press and partnerships; Something else) and a message of 10--2,000 characters. & Must \\
+FR-CON-02 & Submitting shall store the enquiry, email the atelier inbox and send the sender an acknowledgement (via the outbox), then confirm on screen. & Must \\
+FR-CON-03 & Text typed into the contact form shall survive page re-renders until it is sent. & Should \\
+FR-CON-04 & The storefront shall provide Gallery and content pages (Delivery, Allergen Guide, Corporate Gifting, Masterclasses, Privacy, Terms) linked from the footer. & Should \\
+\end{reqtable}
+
+\subsubsection{Administration (FR-ADM)}
+\begin{reqtable}
+FR-ADM-01 & The console (\texttt{/admin}) shall be available to staff and admins only; others see a sign-in prompt. & Must \\
+FR-ADM-02 & Staff shall list orders filtered by status (active, all, or one status) and delivery date, and see each order's details and event log. & Must \\
+FR-ADM-03 & Staff shall move an order one step at a time: Confirmed $\to$ Hand-crafting $\to$ Out for dispatch $\to$ Delivered. & Must \\
+FR-ADM-04 & Staff shall record COD cash after delivery and cancel orders that are not yet in production. & Must \\
+FR-ADM-05 & Staff shall read enquiries and the outbox (latest 100 of each). & Should \\
+FR-ADM-06 & Admins shall create products and edit prices, featured and active flags. & Must \\
+FR-ADM-07 & Admins shall create vouchers and switch them on or off. & Must \\
+FR-ADM-08 & Admins shall edit zone fees, window capacity, free-delivery thresholds, and add or remove per-date closures or capacity overrides. & Must \\
+FR-ADM-09 & Admins shall change other users' roles (customer, staff, admin) but not their own. & Should \\
+FR-ADM-10 & Every admin change shall be recorded in an audit log with time, user, action and detail, viewable by admins. & Should \\
+\end{reqtable}
+
+% ---------------------------------------------------------------------------
+\subsection{Order lifecycle}
+\begin{deftable}[0.22]
+\textbf{Status} & \textbf{Meaning and next steps} \\ \hline
+Placed & Order created; waiting for bKash payment (120 s). $\to$ Confirmed or Payment failed. \\
+Confirmed & bKash paid or COD chosen; slot booked. $\to$ Hand-crafting, or Cancelled. \\
+Hand-crafting & In production; can no longer be cancelled. $\to$ Out for dispatch. \\
+Out for dispatch & With the chilled courier. $\to$ Delivered. \\
+Delivered & Final. COD cash recorded by staff. \\
+Payment failed & Payment failed, expired or was cancelled. Final; slot released. \\
+Cancelled & Cancelled by customer or staff before production. Final; slot released; paid orders marked refunded. \\
+\end{deftable}
+
+\subsection{Performance requirements}
+\begin{reqtable}
+NFR-PERF-01 & Catalog, cart, slot and order API calls shall respond in under 300\,ms (95th percentile) under normal load. & Should \\
+NFR-PERF-02 & The storefront shall show useful content within 2.5\,s on a mid-range phone over 4G. & Should \\
+NFR-PERF-03 & The system shall support 200 concurrent shoppers and 500 orders per day. & Could \\
+\end{reqtable}
+
+\subsection{Logical database requirements}
+
+\subsubsection{Entities}
+\begin{deftable}[0.22]
+\textbf{Entity} & \textbf{Key attributes} \\ \hline
+User & name, email (unique), password hash, role, phone, city, saved address fields, created at \\
+Password reset & user, token hash, expiry, used at \\
+Product & id (slug), name, edition, category, description, weight, portion, flavor notes, dietary tags, badge, image, price BDT/USD, rating, reviews, featured, active, sort order \\
+Box size / flavor / ribbon & size, name, price BDT/USD; flavor name, note, colour; ribbon colour, name \\
+Cart / cart item & owner (user or browser session), gift note, ribbon, voucher; product or box config, quantity \\
+Wishlist & user, product, created at \\
+Voucher & code, type, percent or amounts, minimum subtotal, start, end, max uses, used count, active \\
+Delivery zone & id, name, service, fee BDT/USD \\
+Time window / slot override & id, label, capacity; date, window (or whole day), capacity, closed \\
+Order & number, user or guest session, contact and address snapshot, zone, date, window, subtotal, discount, delivery fee, total (BDT/USD), voucher, gift note, ribbon, payment method and status, status, created at \\
+Order item & order, product, name and price snapshot, quantity, box config \\
+Order event & order, status, actor, note, time \\
+Payment & order, step, masked wallet, OTP (temporary), attempts, transaction id, amount, failure reason, expiry \\
+Enquiry & name, email, topic, message, time \\
+Outbox message & channel (email or SMS), recipient, subject, body, time \\
+Setting & free-delivery thresholds, max days ahead, atelier email \\
+Audit log & user, action, detail, time \\
+\end{deftable}
+
+\subsubsection{Validation rules}
+\begin{itemize}
+  \item Email: valid format, unique per user, case-insensitive.
+  \item Phone: Bangladeshi mobile number as in FR-CHK-02.
+  \item Password: as in FR-AUTH-03.
+  \item Quantity: whole number 1--20 per tray line.
+  \item Delivery date: tomorrow to 14 days ahead, not closed, window with free capacity.
+  \item Gift note and card message: up to 250 characters; delivery instructions up to 300.
+  \item Money: whole numbers; totals never negative.
+\end{itemize}
+
+\subsection{Design constraints}
+\begin{itemize}
+  \item The same SQL and API must work on SQLite (development) and PostgreSQL (production).
+  \item The storefront must run as static files; all dynamic data comes from the API.
+  \item Seed data (catalog, zones, windows, vouchers, demo accounts) must be loadable with one command, and the database resettable for demos.
+\end{itemize}
+
+\subsection{Software system attributes}
+
+\subsubsection{Security}
+\begin{reqtable}
+NFR-SEC-01 & Passwords shall be stored only as salted hashes and never logged or returned. & Must \\
+NFR-SEC-02 & Sessions shall use a signed, HTTP-only, SameSite=Lax cookie, marked Secure in production. & Must \\
+NFR-SEC-03 & Every write request shall carry the header \texttt{X-Requested-With: fetch} and, if it has a body, JSON content; others are refused (CSRF protection). & Must \\
+NFR-SEC-04 & Sign-up, sign-in, password reset, order creation, tracking and enquiries shall be rate-limited per client. & Must \\
+NFR-SEC-05 & Admin and staff routes shall check the user's role on the server. & Must \\
+NFR-SEC-06 & All input shall be validated on the server; all user-supplied text shall be escaped before display. & Must \\
+NFR-SEC-07 & Reset tokens shall be stored hashed; the bKash PIN shall never be stored. & Must \\
+NFR-SEC-08 & The secret key and database URL shall come from environment settings, not source code. & Must \\
+\end{reqtable}
+
+\subsubsection{Reliability and availability}
+\begin{reqtable}
+NFR-REL-01 & Slot capacity shall never be oversold, even with simultaneous checkouts. & Must \\
+NFR-REL-02 & No order shall be confirmed without a successful bKash payment, except COD. & Must \\
+NFR-REL-03 & Expired bKash sessions shall be cleaned up automatically before slot availability is calculated. & Must \\
+NFR-REL-04 & Unexpected server errors shall return a JSON error without exposing internal details. & Must \\
+\end{reqtable}
+
+\subsubsection{Usability and accessibility}
+\begin{reqtable}
+NFR-USE-01 & A purchase (menu $\to$ tray $\to$ checkout $\to$ confirmation) shall need four pages or fewer. & Must \\
+NFR-ACC-01 & All controls shall be keyboard operable, labelled and have a visible focus; custom dropdowns and meters shall expose ARIA states. & Must \\
+NFR-ACC-02 & Animations (loading curtain, shake, confetti) shall respect the reduced-motion setting. & Should \\
+NFR-ACC-03 & Text shall keep a contrast ratio of at least 4.5:1. & Should \\
+\end{reqtable}
+
+\subsubsection{Maintainability and portability}
+\begin{reqtable}
+NFR-MNT-01 & The backend shall have automated tests for catalog, cart, pricing, vouchers, slots, auth, account, orders, payments, enquiries and admin. & Must \\
+NFR-MNT-02 & API routes shall be documented in the repository. & Should \\
+NFR-POR-01 & The backend shall run locally, in a Docker container and on a managed Python host; the database shall be selected by \texttt{DATABASE\_URL}. & Should \\
+NFR-LOC-01 & Prices shall display in BDT or USD; dates and times shall use Dhaka time. & Must \\
+\end{reqtable}
+
+% ===========================================================================
+\appendix
+\section{Release phases and acceptance criteria}
+
+\begin{deftable}[0.22]
+\textbf{Phase} & \textbf{Scope and exit criteria} \\ \hline
+1. Storefront & All pages working with sample data on mobile and desktop; accessibility checks pass. \\
+2. Backend & Catalog, tray, vouchers, delivery slots, auth, orders, simulated payments, enquiries and admin API with passing tests. \\
+3. Integration & Storefront uses the API for all data; full purchase works end to end with both payment methods. \\
+4. Deployment & Frontend on a static host, API and PostgreSQL in production; demo data loaded. \\
+\end{deftable}
+
+The system is accepted when:
+\begin{itemize}
+  \item Every Must requirement passes its test.
+  \item A guest completes a bKash order and a COD order end to end.
+  \item Wallet \texttt{01700000000} fails, an expired payment fails, and both release the slot.
+  \item Each zone shows its fee, and free delivery applies at BDT 3,500.
+  \item Both launch vouchers apply correctly; invalid codes are refused.
+  \item A full window refuses new orders at its capacity.
+  \item Staff move an order from Confirmed to Delivered, and each step appears in the customer's timeline and the outbox.
+  \item A password reset works once and only once.
+\end{itemize}
+
+\section{Demo data}
+\begin{deftable}[0.26]
+\textbf{Item} & \textbf{Value} \\ \hline
+Admin login & \texttt{admin@esha.local} / \texttt{Admin@1234} \\
+Customer login & \texttt{customer@esha.local} / \texttt{Customer@1234} \\
+Catalog & 103 products (7 signature items and 96 flavor-collection variants) \\
+Vouchers & \texttt{WELCOME10} (10\% off), \texttt{ESHA2025} (BDT 400 / \$10 off) \\
+bKash wallet & any \texttt{01XXXXXXXXX} succeeds; \texttt{01700000000} always fails \\
+bKash OTP / PIN & OTP shown in the payment window and outbox; any 5-digit PIN \\
+Password reset & ``Open reset link'' button in demo mode, or the link in the outbox \\
+\end{deftable}
+
+\end{document}
