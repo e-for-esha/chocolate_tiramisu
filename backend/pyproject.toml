@@ -1,0 +1,37 @@
+[project]
+name = "tiramisu-backend-fastapi"
+version = "0.1.0"
+description = "FastAPI + SQLite API for Chocolate Tiramisu by Esha."
+requires-python = ">=3.10"
+dependencies = [
+    # [standard] brings the `fastapi dev` / `fastapi run` CLI and uvicorn
+    "fastapi[standard]==0.162.0",
+    "uvicorn==0.54.0",
+    # SessionMiddleware signs the cookie with it
+    "itsdangerous==2.2.0",
+    # Same password hashes as the Flask backend, so either one can use the same database
+    "Werkzeug==3.1.9",
+    # PostgreSQL driver, used when DATABASE_URL is a postgresql:// URL
+    "psycopg[binary]>=3.2,<4",
+]
+
+[dependency-groups]
+# FastAPI's TestClient
+dev = ["httpx==0.28.1"]
+
+[project.scripts]
+# tiramisu-db init-db [--reset], same as `python -m app init-db`
+tiramisu-db = "app.__main__:main"
+
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.setuptools.package-data]
+app = ["schema*.sql", "seed_data/*.json"]
+
+[tool.fastapi]
+entrypoint = "app.main:app"
