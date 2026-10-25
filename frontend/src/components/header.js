@@ -1,4 +1,5 @@
 import { state, getCartTotals } from '../state.js';
+import { LOGO_MARK, LOGO_WORDMARK } from './logo.js';
 
 const NAV_ITEMS = [
   { id: 'home', label: 'Home' },
@@ -42,7 +43,10 @@ export function renderHeader() {
             <span class="material-symbols-outlined absolute text-[22px] transition-all duration-200 ease-out ${menuOpen ? 'rotate-90 scale-75 opacity-0' : 'rotate-0 scale-100 opacity-100'}">menu</span>
             <span class="material-symbols-outlined absolute text-[22px] transition-all duration-200 ease-out ${menuOpen ? 'rotate-0 scale-100 opacity-100' : '-rotate-90 scale-75 opacity-0'}">close</span>
           </button>
-          <img alt="Brand logo" class="h-8 w-auto object-contain cursor-pointer" data-nav="home" src="https://lh3.googleusercontent.com/aida/AEtjO1UI2TbVuMaJLsBtbzBP5SXDTbdztBq6O4a881pZ1HJdPSRPRfzkbcL5XqHDTzMlsvRm3P3-0Ha0NRfExKscA53P97W0m2Sg3Rd4Y1A0wgG8jhgnFydHq06HIWss0KLNaksqRD0-OiFDrkh2L-5LbFblQ7MdZ7nV3Tod0X0kCqkyUsmwIcR2QSmzAoIBa-1plQN_0bvdrgifeEfG38ozHn-WlD4_OEgOCEF8T-H9Lx2a_8jufNHGpaSSscjf"/>
+          <a href="/" data-nav="home" aria-label="Chocolate Tiramisu by Esha — Home" class="flex items-center gap-2.5 rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#785748]">
+            ${LOGO_MARK}
+            <span class="hidden min-[400px]:block md:hidden lg:block">${LOGO_WORDMARK}</span>
+          </a>
         </div>
 
         <!-- Center Navigation -->
