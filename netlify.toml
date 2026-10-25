@@ -1,0 +1,20 @@
+# Netlify deploys the Vite frontend; the Flask API runs elsewhere (it needs a persistent disk for SQLite).
+
+[build]
+  base    = "frontend"
+  command = "bun run build"
+  publish = "dist"
+
+# Forward API calls to the Flask backend so the session cookie stays same-site.
+# Replace the host with your deployed backend URL.
+[[redirects]]
+  from   = "/api/*"
+  to     = "https://YOUR-BACKEND.example.com/api/:splat"
+  status = 200
+  force  = true
+
+# Single-page app: every other path (/admin, /menu, ...) serves index.html.
+[[redirects]]
+  from   = "/*"
+  to     = "/index.html"
+  status = 200
