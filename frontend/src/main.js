@@ -132,14 +132,6 @@ function showOrderConfirmed(order) {
   state.giftNote = '';
   state.giftNoteDirty = false;
   loadCart();
-loadSession();
-// Arriving from a (simulated) reset email: /account?reset=TOKEN
-const linkToken = urlParams().get('reset');
-if (linkToken) {
-  setResetToken(linkToken);
-  setAccountMode('reset');
-}
-loadDeliveryOptions().then(renderApp).catch(err => showToast(err.message));
   renderApp();
 }
 
@@ -1100,9 +1092,18 @@ subscribe(() => {
   renderApp();
 });
 
+// Arriving from a (simulated) reset email: /account?reset=TOKEN
+const linkToken = urlParams().get('reset');
+if (linkToken) {
+  setResetToken(linkToken);
+  setAccountMode('reset');
+}
+
 // Initial mount, behind the load curtain, while the catalog loads
 startPageLoad(FIRST_LOAD_MS);
 renderApp();
 Promise.all([loadFeatured(), loadBoxOptions()]).then(renderApp);
+loadSession();
 loadCart();
+loadDeliveryOptions().then(renderApp).catch(err => showToast(err.message));
 refreshCatalog();
