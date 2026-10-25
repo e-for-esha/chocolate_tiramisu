@@ -59,13 +59,13 @@ DEMO_USERS = [
 
 
 def seed(db):
-    """Insert demo data. Safe to run on an existing database: existing rows are kept."""
+    """Insert demo data. Safe to run on an existing database: existing rows are kept (ON CONFLICT DO NOTHING)."""
     products = json.loads((SEED_DIR / 'products.json').read_text())
     db.executemany(
-        """INSERT OR IGNORE INTO products
+        """INSERT INTO products
            (id, name, edition, category, description, weight, portion, flavor_notes, dietary,
             badge, badge_type, image_url, price_bdt, price_usd, rating, reviews, is_featured, sort_order)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING""",
         [(
             p['id'], p['name'], p['edition'], p['category'], p['description'], p['weight'], p['portion'],
             json.dumps(p['flavor_notes']), json.dumps(p['dietary']), p['badge'], p['badge_type'],
@@ -73,26 +73,26 @@ def seed(db):
             int(p['id'] in FEATURED_PRODUCTS), p['sort_order'],
         ) for p in products],
     )
-    db.executemany('INSERT OR IGNORE INTO box_sizes VALUES (?, ?, ?, ?, ?)', BOX_SIZES)
+    db.executemany('INSERT INTO box_sizes VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', BOX_SIZES)
     db.executemany(
-        'INSERT OR IGNORE INTO box_flavors (name, note, color, sort_order) VALUES (?, ?, ?, ?)',
+        'INSERT INTO box_flavors (name, note, color, sort_order) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
         [(*flavor, i) for i, flavor in enumerate(BOX_FLAVORS)],
     )
-    db.executemany('INSERT OR IGNORE INTO ribbons VALUES (?, ?)', RIBBONS)
+    db.executemany('INSERT INTO ribbons VALUES (?, ?) ON CONFLICT DO NOTHING', RIBBONS)
     db.executemany(
-        'INSERT OR IGNORE INTO vouchers (code, type, percent, amount_bdt, amount_usd) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO vouchers (code, type, percent, amount_bdt, amount_usd) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
         VOUCHERS,
     )
     db.executemany(
-        'INSERT OR IGNORE INTO delivery_zones (id, name, service, fee_bdt, fee_usd, sort_order) VALUES (?, ?, ?, ?, ?, ?)',
+        'INSERT INTO delivery_zones (id, name, service, fee_bdt, fee_usd, sort_order) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
         [(*zone, i) for i, zone in enumerate(ZONES)],
     )
     db.executemany(
-        'INSERT OR IGNORE INTO time_windows (id, label, subtext, capacity, sort_order) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO time_windows (id, label, subtext, capacity, sort_order) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
         [(*window, i) for i, window in enumerate(TIME_WINDOWS)],
     )
-    db.executemany('INSERT OR IGNORE INTO settings VALUES (?, ?)', SETTINGS.items())
+    db.executemany('INSERT INTO settings VALUES (?, ?) ON CONFLICT DO NOTHING', SETTINGS.items())
     db.executemany(
-        'INSERT OR IGNORE INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
+        'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING',
         [(name, email, generate_password_hash(password), role) for name, email, password, role in DEMO_USERS],
     )

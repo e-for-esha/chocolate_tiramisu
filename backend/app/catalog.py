@@ -1,12 +1,13 @@
 import json
 import math
 
-from flask import Blueprint, jsonify, request
+from fastapi import APIRouter
 
+from .context import ctx
 from .db import query_all, query_one
 from .errors import ApiError
 
-bp = Blueprint('catalog', __name__, url_prefix='/api')
+router = APIRouter(prefix='/api', tags=['catalog'])
 
 CATEGORIES = ('tins', 'cakes', 'flights')
 PORTIONS = ('individual', 'shareable', 'ceremonial')
@@ -50,7 +51,9 @@ def serialize_product(row):
 
 
 def get_active_product(product_id):
-    row = query_one('SELECT * FROM products WHERE id = ? AND is_active = 1', (product_id,))
+    # PostgreSQL won't compare a text id with a number, so anything but text simply isn't found
+    row = query_one('SELECT * FROM products WHERE id = ? AND is_active = 1', (product_id,)) \
+        if isinstance(product_id, str) else None
     if row is None:
         raise ApiError('That product is not available.', 404, 'product_not_found')
     return row
@@ -59,26 +62,27 @@ def get_active_product(product_id):
 def _list_arg(name):
     """Accepts ?x=a,b and ?x=a&x=b."""
     values = []
-    for raw in request.args.getlist(name):
+    for raw in ctx().request.query_params.getlist(name):
         values.extend(v.strip() for v in raw.split(',') if v.strip())
     return values
 
 
 def _int_arg(name, default, minimum, maximum):
     try:
-        value = int(request.args.get(name, default))
+        value = int(ctx().request.query_params.get(name, default))
     except ValueError:
         raise ApiError(f'"{name}" must be a number.', 400, 'invalid_query')
     return max(minimum, min(maximum, value))
 
 
-@bp.get('/products')
+@router.get('/products')
 def list_products():
-    q = request.args.get('q', '').strip().lower()
-    category = request.args.get('category', 'all')
-    portion = request.args.get('portion', 'all')
-    budget = request.args.get('budget', 'all')
-    sort = request.args.get('sort', 'featured')
+    args = ctx().request.query_params
+    q = args.get('q', '').strip().lower()
+    category = args.get('category', 'all')
+    portion = args.get('portion', 'all')
+    budget = args.get('budget', 'all')
+    sort = args.get('sort', 'featured')
     flavors = _list_arg('flavors')
     dietary = _list_arg('dietary')
     page_size = _int_arg('pageSize', 12, 1, MAX_PAGE_SIZE)
@@ -122,29 +126,29 @@ def list_products():
     page = _int_arg('page', 1, 1, page_count)
     start = (page - 1) * page_size
 
-    return jsonify({
+    return {
         'items': [serialize_product(p) for p in products[start:start + page_size]],
         'page': page,
         'pageSize': page_size,
         'pageCount': page_count,
         'total': total,
-    })
+    }
 
 
-@bp.get('/products/featured')
+@router.get('/products/featured')
 def featured_products():
     rows = query_all('SELECT * FROM products WHERE is_active = 1 AND is_featured = 1 ORDER BY sort_order')
-    return jsonify({'items': [serialize_product(r) for r in rows]})
+    return {'items': [serialize_product(r) for r in rows]}
 
 
-@bp.get('/products/<product_id>')
-def product_detail(product_id):
-    return jsonify({'product': serialize_product(get_active_product(product_id))})
+@router.get('/products/{product_id}')
+def product_detail(product_id: str):
+    return {'product': serialize_product(get_active_product(product_id))}
 
 
-@bp.get('/box/options')
+@router.get('/box/options')
 def box_options():
-    return jsonify({
+    return {
         'sizes': [
             {'size': r['size'], 'name': r['name'], 'description': r['description'],
              'priceBdt': r['price_bdt'], 'priceUsd': r['price_usd']}
@@ -158,4 +162,4 @@ def box_options():
             {'color': r['color'], 'name': r['name']}
             for r in query_all('SELECT * FROM ribbons')
         ],
-    })
+    }

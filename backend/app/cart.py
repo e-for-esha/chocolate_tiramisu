@@ -1,15 +1,16 @@
 import json
 
-from flask import Blueprint, jsonify, request, session
+from fastapi import APIRouter
 
 from .catalog import get_active_product
-from .db import execute, get_db, query_all, query_one
+from .context import ctx
+from .db import execute, get_db, insert, query_all, query_one, utc_now
 from .errors import ApiError
 from .identity import current_user
 from .pricing import compute_totals, find_voucher, voucher_problem
 from .validation import Fields, json_body
 
-bp = Blueprint('cart', __name__, url_prefix='/api/cart')
+router = APIRouter(prefix='/api/cart', tags=['cart'])
 
 MAX_LINE_QUANTITY = 20
 BOX_IMAGE = ('https://lh3.googleusercontent.com/aida-public/AB6AXuBJ7WdztIeHaC9RePnkPQi9E59oz7eXL-Xp90Y1cLrtgi4Ms48U7pI7'
@@ -24,23 +25,23 @@ def _find_cart(create=False):
     if user:
         cart = query_one('SELECT * FROM carts WHERE user_id = ?', (user['id'],))
         if cart is None and create:
-            cur = execute('INSERT INTO carts (user_id) VALUES (?)', (user['id'],))
-            cart = query_one('SELECT * FROM carts WHERE id = ?', (cur.lastrowid,))
+            cart_id = insert('INSERT INTO carts (user_id) VALUES (?)', (user['id'],))
+            cart = query_one('SELECT * FROM carts WHERE id = ?', (cart_id,))
         return cart
 
+    session = ctx().session
     cart_id = session.get('cart_id')
     cart = query_one('SELECT * FROM carts WHERE id = ? AND user_id IS NULL', (cart_id,)) if cart_id else None
     if cart is None and create:
-        cur = execute('INSERT INTO carts DEFAULT VALUES')
-        session['cart_id'] = cur.lastrowid
-        session.permanent = True
-        cart = query_one('SELECT * FROM carts WHERE id = ?', (cur.lastrowid,))
+        cart_id = insert('INSERT INTO carts DEFAULT VALUES')
+        session['cart_id'] = cart_id
+        cart = query_one('SELECT * FROM carts WHERE id = ?', (cart_id,))
     return cart
 
 
 def merge_guest_cart_into(user_id):
     """On sign-in, move the guest tray into the account's cart."""
-    guest_id = session.pop('cart_id', None)
+    guest_id = ctx().session.pop('cart_id', None)
     if not guest_id:
         return
     guest = query_one('SELECT * FROM carts WHERE id = ? AND user_id IS NULL', (guest_id,))
@@ -56,8 +57,8 @@ def merge_guest_cart_into(user_id):
         existing = item['product_id'] and query_one(
             'SELECT * FROM cart_items WHERE cart_id = ? AND product_id = ?', (target['id'], item['product_id']))
         if existing:
-            db.execute('UPDATE cart_items SET quantity = MIN(?, quantity + ?) WHERE id = ?',
-                       (MAX_LINE_QUANTITY, item['quantity'], existing['id']))
+            db.execute('UPDATE cart_items SET quantity = ? WHERE id = ?',
+                       (min(MAX_LINE_QUANTITY, existing['quantity'] + item['quantity']), existing['id']))
         else:
             db.execute('UPDATE cart_items SET cart_id = ? WHERE id = ?', (target['id'], item['id']))
     if guest['gift_note'] and not target['gift_note']:
@@ -103,7 +104,7 @@ def cart_lines(cart):
 
 
 def zone_from_request():
-    zone_id = request.args.get('zone')
+    zone_id = ctx().request.query_params.get('zone')
     if not zone_id:
         return None
     zone = query_one('SELECT * FROM delivery_zones WHERE id = ?', (zone_id,))
@@ -134,11 +135,11 @@ def cart_response(cart=None):
         cart = _find_cart()
     else:
         cart = query_one('SELECT * FROM carts WHERE id = ?', (cart['id'],))
-    return jsonify({'cart': serialize_cart(cart, zone_from_request())})
+    return {'cart': serialize_cart(cart, zone_from_request())}
 
 
 def _touch(cart):
-    execute("UPDATE carts SET updated_at = datetime('now') WHERE id = ?", (cart['id'],))
+    execute('UPDATE carts SET updated_at = ? WHERE id = ?', (utc_now(), cart['id']))
 
 
 def _own_item(cart, item_id):
@@ -151,7 +152,9 @@ def _own_item(cart, item_id):
 def validate_box(box):
     if not isinstance(box, dict):
         raise ApiError('Box details are missing.', 422, 'invalid_box')
-    size = query_one('SELECT * FROM box_sizes WHERE size = ?', (box.get('size'),))
+    size = box.get('size')
+    size = query_one('SELECT * FROM box_sizes WHERE size = ?', (size,)) \
+        if isinstance(size, int) and not isinstance(size, bool) else None
     if size is None:
         raise ApiError('Choose a 4- or 6-piece box.', 422, 'invalid_box')
     slots = box.get('slots')
@@ -172,12 +175,12 @@ def validate_box(box):
 
 # --- endpoints -------------------------------------------------------------
 
-@bp.get('')
+@router.get('')
 def get_cart():
     return cart_response()
 
 
-@bp.post('/items')
+@router.post('/items', status_code=201)
 def add_item():
     data = json_body()
     fields = Fields(data)
@@ -202,11 +205,11 @@ def add_item():
             execute('INSERT INTO cart_items (cart_id, product_id, quantity) VALUES (?, ?, ?)',
                     (cart['id'], product['id'], quantity))
     _touch(cart)
-    return cart_response(cart), 201
+    return cart_response(cart)
 
 
-@bp.patch('/items/<int:item_id>')
-def update_item(item_id):
+@router.patch('/items/{item_id:int}')
+def update_item(item_id: int):
     fields = Fields(json_body())
     quantity = fields.integer('quantity', 0, MAX_LINE_QUANTITY)
     fields.check()
@@ -220,8 +223,8 @@ def update_item(item_id):
     return cart_response(cart)
 
 
-@bp.delete('/items/<int:item_id>')
-def remove_item(item_id):
+@router.delete('/items/{item_id:int}')
+def remove_item(item_id: int):
     cart = _find_cart()
     item = _own_item(cart, item_id)
     execute('DELETE FROM cart_items WHERE id = ?', (item['id'],))
@@ -229,7 +232,7 @@ def remove_item(item_id):
     return cart_response(cart)
 
 
-@bp.put('/gift')
+@router.put('/gift')
 def set_gift():
     data = json_body()
     fields = Fields(data)
@@ -242,7 +245,7 @@ def set_gift():
     return cart_response(cart)
 
 
-@bp.post('/voucher')
+@router.post('/voucher')
 def apply_voucher():
     fields = Fields(json_body())
     code = fields.text('code', max_len=40).upper()
@@ -257,7 +260,7 @@ def apply_voucher():
     return cart_response(cart)
 
 
-@bp.delete('/voucher')
+@router.delete('/voucher')
 def remove_voucher():
     cart = _find_cart()
     if cart:

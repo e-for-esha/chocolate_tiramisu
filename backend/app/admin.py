@@ -1,10 +1,11 @@
 import json
 import re
 
-from flask import Blueprint, jsonify, request
+from fastapi import APIRouter, Depends
 
 from . import notify
 from .catalog import CATEGORIES, DIETARY, PORTIONS, serialize_product
+from .context import ctx
 from .db import execute, get_db, query_all, query_one
 from .delivery import parse_date, serialize_zone, today_dhaka
 from .errors import ApiError
@@ -13,7 +14,7 @@ from .orders import cancel, serialize_order
 from .pricing import get_setting
 from .validation import Fields, json_body
 
-bp = Blueprint('admin', __name__, url_prefix='/api/admin')
+router = APIRouter(prefix='/api/admin', tags=['admin'])
 
 # Staff move orders forward one step at a time
 NEXT_STATUS = {'confirmed': 'in_production', 'in_production': 'dispatched', 'dispatched': 'delivered'}
@@ -38,31 +39,30 @@ def _order(number):
 
 
 def _order_response(order_id):
-    return jsonify({'order': serialize_order(query_one('SELECT * FROM orders WHERE id = ?', (order_id,)))})
+    return {'order': serialize_order(query_one('SELECT * FROM orders WHERE id = ?', (order_id,)))}
 
 
 # --- orders (staff) --------------------------------------------------------
 
-@bp.get('/orders')
-@staff_required
+@router.get('/orders', dependencies=[Depends(staff_required)])
 def list_orders():
-    status = request.args.get('status', 'active')
+    args = ctx().request.query_params
+    status = args.get('status', 'active')
     sql, params = 'SELECT * FROM orders WHERE 1 = 1', []
     if status == 'active':
         sql += " AND status NOT IN ('delivered', 'cancelled', 'payment_failed')"
     elif status != 'all':
         sql += ' AND status = ?'
         params.append(status)
-    if request.args.get('date'):
+    if args.get('date'):
         sql += ' AND delivery_date = ?'
-        params.append(parse_date(request.args['date']).isoformat())
+        params.append(parse_date(args['date']).isoformat())
     rows = query_all(sql + ' ORDER BY delivery_date, window_id, id DESC', params)
-    return jsonify({'orders': [serialize_order(r) for r in rows]})
+    return {'orders': [serialize_order(r) for r in rows]}
 
 
-@bp.post('/orders/<number>/status')
-@staff_required
-def advance_order(number):
+@router.post('/orders/{number}/status', dependencies=[Depends(staff_required)])
+def advance_order(number: str):
     order = _order(number)
     target = json_body().get('status')
     if NEXT_STATUS.get(order['status']) != target:
@@ -80,9 +80,8 @@ def advance_order(number):
     return _order_response(order['id'])
 
 
-@bp.post('/orders/<number>/cod-paid')
-@staff_required
-def record_cash(number):
+@router.post('/orders/{number}/cod-paid', dependencies=[Depends(staff_required)])
+def record_cash(number: str):
     order = _order(number)
     if order['payment_method'] != 'COD' or order['payment_status'] != 'due_on_delivery':
         raise ApiError('This order has no cash payment due.', 409, 'invalid_transition')
@@ -93,9 +92,8 @@ def record_cash(number):
     return _order_response(order['id'])
 
 
-@bp.post('/orders/<number>/cancel')
-@staff_required
-def cancel_order(number):
+@router.post('/orders/{number}/cancel', dependencies=[Depends(staff_required)])
+def cancel_order(number: str):
     order = _order(number)
     if order['status'] not in ('placed', 'confirmed'):
         raise ApiError('Only orders not yet in production can be cancelled.', 409, 'not_cancellable')
@@ -148,15 +146,13 @@ def _product_values(data, partial):
     return values
 
 
-@bp.get('/products')
-@admin_required
+@router.get('/products', dependencies=[Depends(admin_required)])
 def admin_products():
     rows = query_all('SELECT * FROM products ORDER BY sort_order, name')
-    return jsonify({'products': [serialize_product(r) for r in rows]})
+    return {'products': [serialize_product(r) for r in rows]}
 
 
-@bp.post('/products')
-@admin_required
+@router.post('/products', status_code=201, dependencies=[Depends(admin_required)])
 def create_product():
     data = json_body()
     values = _product_values(data, partial=False)
@@ -168,12 +164,11 @@ def create_product():
     columns = ', '.join(values)
     execute(f'INSERT INTO products ({columns}) VALUES ({", ".join("?" * len(values))})', list(values.values()))
     audit('product.create', product_id)
-    return jsonify({'product': serialize_product(query_one('SELECT * FROM products WHERE id = ?', (product_id,)))}), 201
+    return {'product': serialize_product(query_one('SELECT * FROM products WHERE id = ?', (product_id,)))}
 
 
-@bp.patch('/products/<product_id>')
-@admin_required
-def update_product(product_id):
+@router.patch('/products/{product_id}', dependencies=[Depends(admin_required)])
+def update_product(product_id: str):
     if not query_one('SELECT 1 FROM products WHERE id = ?', (product_id,)):
         raise ApiError('Product not found.', 404, 'product_not_found')
     values = _product_values(json_body(), partial=True)
@@ -181,7 +176,7 @@ def update_product(product_id):
         execute(f'UPDATE products SET {", ".join(f"{c} = ?" for c in values)} WHERE id = ?',
                 [*values.values(), product_id])
         audit('product.update', f'{product_id}: {", ".join(values)}')
-    return jsonify({'product': serialize_product(query_one('SELECT * FROM products WHERE id = ?', (product_id,)))})
+    return {'product': serialize_product(query_one('SELECT * FROM products WHERE id = ?', (product_id,)))}
 
 
 # --- vouchers (admin) ------------------------------------------------------
@@ -221,14 +216,12 @@ def _voucher_values(data, partial, existing=None):
     return values
 
 
-@bp.get('/vouchers')
-@admin_required
+@router.get('/vouchers', dependencies=[Depends(admin_required)])
 def list_vouchers():
-    return jsonify({'vouchers': [serialize_voucher(v) for v in query_all('SELECT * FROM vouchers ORDER BY code')]})
+    return {'vouchers': [serialize_voucher(v) for v in query_all('SELECT * FROM vouchers ORDER BY code')]}
 
 
-@bp.post('/vouchers')
-@admin_required
+@router.post('/vouchers', status_code=201, dependencies=[Depends(admin_required)])
 def create_voucher():
     data = json_body()
     f = Fields(data)
@@ -241,31 +234,29 @@ def create_voucher():
     values = {'code': code, **_voucher_values(data, partial=False)}
     execute(f'INSERT INTO vouchers ({", ".join(values)}) VALUES ({", ".join("?" * len(values))})', list(values.values()))
     audit('voucher.create', code)
-    return jsonify({'voucher': serialize_voucher(query_one('SELECT * FROM vouchers WHERE code = ?', (code,)))}), 201
+    return {'voucher': serialize_voucher(query_one('SELECT * FROM vouchers WHERE code = ?', (code,)))}
 
 
-@bp.patch('/vouchers/<code>')
-@admin_required
-def update_voucher(code):
+@router.patch('/vouchers/{code}', dependencies=[Depends(admin_required)])
+def update_voucher(code: str):
     voucher = query_one('SELECT * FROM vouchers WHERE code = ?', (code,))
     if voucher is None:
         raise ApiError('Voucher not found.', 404, 'not_found')
     data = json_body()
     values = _voucher_values(data, partial=True, existing=voucher)
     if not values:
-        return jsonify({'voucher': serialize_voucher(voucher)})
+        return {'voucher': serialize_voucher(voucher)}
     execute(f'UPDATE vouchers SET {", ".join(f"{c} = ?" for c in values)} WHERE code = ?',
             [*values.values(), voucher['code']])
     audit('voucher.update', voucher['code'])
-    return jsonify({'voucher': serialize_voucher(query_one('SELECT * FROM vouchers WHERE code = ?', (code,)))})
+    return {'voucher': serialize_voucher(query_one('SELECT * FROM vouchers WHERE code = ?', (code,)))}
 
 
 # --- delivery (admin) ------------------------------------------------------
 
-@bp.get('/delivery')
-@admin_required
+@router.get('/delivery', dependencies=[Depends(admin_required)])
 def delivery_settings():
-    return jsonify({
+    return {
         'zones': [serialize_zone(z) for z in query_all('SELECT * FROM delivery_zones ORDER BY sort_order')],
         'windows': [{'id': w['id'], 'label': w['label'], 'capacity': w['capacity']}
                     for w in query_all('SELECT * FROM time_windows ORDER BY sort_order')],
@@ -275,12 +266,11 @@ def delivery_settings():
                                          (today_dhaka().isoformat(),))],
         'freeDeliveryThresholdBdt': get_setting('free_delivery_threshold_bdt', int),
         'freeDeliveryThresholdUsd': get_setting('free_delivery_threshold_usd', int),
-    })
+    }
 
 
-@bp.patch('/zones/<zone_id>')
-@admin_required
-def update_zone(zone_id):
+@router.patch('/zones/{zone_id}', dependencies=[Depends(admin_required)])
+def update_zone(zone_id: str):
     if not query_one('SELECT 1 FROM delivery_zones WHERE id = ?', (zone_id,)):
         raise ApiError('Zone not found.', 404, 'not_found')
     f = Fields(json_body())
@@ -292,9 +282,8 @@ def update_zone(zone_id):
     return delivery_settings()
 
 
-@bp.patch('/windows/<window_id>')
-@admin_required
-def update_window(window_id):
+@router.patch('/windows/{window_id}', dependencies=[Depends(admin_required)])
+def update_window(window_id: str):
     if not query_one('SELECT 1 FROM time_windows WHERE id = ?', (window_id,)):
         raise ApiError('Time window not found.', 404, 'not_found')
     f = Fields(json_body())
@@ -305,14 +294,14 @@ def update_window(window_id):
     return delivery_settings()
 
 
-@bp.put('/slots')
-@admin_required
+@router.put('/slots', dependencies=[Depends(admin_required)])
 def set_slot_override():
     data = json_body()
     f = Fields(data)
     day = parse_date(data.get('date')).isoformat()
     window_id = data.get('windowId')
-    if window_id is not None and not query_one('SELECT 1 FROM time_windows WHERE id = ?', (window_id,)):
+    if window_id is not None and not (isinstance(window_id, str)
+                                      and query_one('SELECT 1 FROM time_windows WHERE id = ?', (window_id,))):
         f.errors['windowId'] = 'Choose a time window, or none to block the whole day.'
     capacity = f.integer('capacity', 0, 500, required=False)
     blocked = bool(data.get('blocked'))
@@ -329,16 +318,14 @@ def set_slot_override():
     return delivery_settings()
 
 
-@bp.delete('/slots/<int:override_id>')
-@admin_required
-def delete_slot_override(override_id):
+@router.delete('/slots/{override_id:int}', dependencies=[Depends(admin_required)])
+def delete_slot_override(override_id: int):
     execute('DELETE FROM slot_overrides WHERE id = ?', (override_id,))
     audit('slot.override_removed', str(override_id))
     return delivery_settings()
 
 
-@bp.patch('/settings')
-@admin_required
+@router.patch('/settings', dependencies=[Depends(admin_required)])
 def update_settings():
     f = Fields(json_body())
     threshold_bdt = f.integer('freeDeliveryThresholdBdt', 0, 1000000)
@@ -354,16 +341,14 @@ def update_settings():
 
 # --- people, messages, audit (admin) --------------------------------------
 
-@bp.get('/users')
-@admin_required
+@router.get('/users', dependencies=[Depends(admin_required)])
 def list_users():
     rows = query_all('SELECT id, name, email, role, created_at FROM users ORDER BY id')
-    return jsonify({'users': [dict(r) for r in rows]})
+    return {'users': [dict(r) for r in rows]}
 
 
-@bp.patch('/users/<int:user_id>')
-@admin_required
-def update_user_role(user_id):
+@router.patch('/users/{user_id:int}', dependencies=[Depends(admin_required)])
+def update_user_role(user_id: int):
     f = Fields(json_body())
     role = f.choice('role', ('customer', 'staff', 'admin'))
     f.check()
@@ -376,24 +361,21 @@ def update_user_role(user_id):
     return list_users()
 
 
-@bp.get('/outbox')
-@staff_required
+@router.get('/outbox', dependencies=[Depends(staff_required)])
 def outbox():
     rows = query_all('SELECT * FROM outbox ORDER BY id DESC LIMIT 100')
-    return jsonify({'messages': [dict(r) for r in rows]})
+    return {'messages': [dict(r) for r in rows]}
 
 
-@bp.get('/enquiries')
-@staff_required
+@router.get('/enquiries', dependencies=[Depends(staff_required)])
 def list_enquiries():
     rows = query_all('SELECT * FROM enquiries ORDER BY id DESC LIMIT 100')
-    return jsonify({'enquiries': [dict(r) for r in rows]})
+    return {'enquiries': [dict(r) for r in rows]}
 
 
-@bp.get('/audit')
-@admin_required
+@router.get('/audit', dependencies=[Depends(admin_required)])
 def audit_log():
     rows = query_all(
         """SELECT a.*, u.email FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
            ORDER BY a.id DESC LIMIT 100""")
-    return jsonify({'entries': [dict(r) for r in rows]})
+    return {'entries': [dict(r) for r in rows]}

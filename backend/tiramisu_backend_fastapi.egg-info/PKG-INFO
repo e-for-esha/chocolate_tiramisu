@@ -1,0 +1,10 @@
+Metadata-Version: 2.4
+Name: tiramisu-backend-fastapi
+Version: 0.1.0
+Summary: FastAPI + SQLite API for Chocolate Tiramisu by Esha.
+Requires-Python: >=3.10
+Requires-Dist: fastapi[standard]==0.162.0
+Requires-Dist: uvicorn==0.54.0
+Requires-Dist: itsdangerous==2.2.0
+Requires-Dist: Werkzeug==3.1.9
+Requires-Dist: psycopg[binary]<4,>=3.2

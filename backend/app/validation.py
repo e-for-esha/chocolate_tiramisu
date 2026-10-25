@@ -1,8 +1,8 @@
 """Small request-body helpers so every endpoint validates the same way."""
+import json
 import re
 
-from flask import request
-
+from .context import ctx
 from .errors import ApiError
 
 EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
@@ -10,7 +10,11 @@ BD_PHONE_RE = re.compile(r'^(\+?88)?01[3-9]\d{8}$')
 
 
 def json_body():
-    data = request.get_json(silent=True)
+    # The body was read up front (see read_body in __init__), so views can parse it on demand
+    try:
+        data = json.loads(ctx().body) if ctx().body else None
+    except ValueError:
+        data = None
     if not isinstance(data, dict):
         raise ApiError('Expected a JSON object.', 400, 'invalid_json')
     return data

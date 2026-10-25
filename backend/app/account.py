@@ -1,4 +1,4 @@
-from flask import Blueprint, jsonify
+from fastapi import APIRouter, Depends
 
 from .auth import serialize_user
 from .catalog import get_active_product, serialize_product
@@ -7,11 +7,10 @@ from .errors import ApiError
 from .identity import current_user, login_required
 from .validation import Fields, json_body
 
-bp = Blueprint('account', __name__, url_prefix='/api')
+router = APIRouter(prefix='/api', tags=['account'], dependencies=[Depends(login_required)])
 
 
-@bp.patch('/me')
-@login_required
+@router.patch('/me')
 def update_profile():
     data = json_body()
     fields = Fields(data)
@@ -40,29 +39,27 @@ def update_profile():
         """UPDATE users SET name = ?, phone = ?, city = ?, address_recipient = ?, address_zone_id = ?,
              address_window_id = ?, address_street = ?, address_instructions = ? WHERE id = ?""",
         (name, phone, city, recipient, zone_id, window_id, street, instructions, user['id']))
-    return jsonify({'user': serialize_user(query_one('SELECT * FROM users WHERE id = ?', (user['id'],)))})
+    return {'user': serialize_user(query_one('SELECT * FROM users WHERE id = ?', (user['id'],)))}
 
 
-@bp.get('/wishlist')
-@login_required
+@router.get('/wishlist')
 def get_wishlist():
     rows = query_all(
         """SELECT p.* FROM wishlist w JOIN products p ON p.id = w.product_id
            WHERE w.user_id = ? AND p.is_active = 1 ORDER BY w.created_at""",
         (current_user()['id'],))
-    return jsonify({'items': [serialize_product(r) for r in rows]})
+    return {'items': [serialize_product(r) for r in rows]}
 
 
-@bp.post('/wishlist')
-@login_required
+@router.post('/wishlist')
 def add_to_wishlist():
     product = get_active_product(json_body().get('productId'))
-    execute('INSERT OR IGNORE INTO wishlist (user_id, product_id) VALUES (?, ?)', (current_user()['id'], product['id']))
+    execute('INSERT INTO wishlist (user_id, product_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
+            (current_user()['id'], product['id']))
     return get_wishlist()
 
 
-@bp.delete('/wishlist/<product_id>')
-@login_required
-def remove_from_wishlist(product_id):
+@router.delete('/wishlist/{product_id}')
+def remove_from_wishlist(product_id: str):
     execute('DELETE FROM wishlist WHERE user_id = ? AND product_id = ?', (current_user()['id'], product_id))
     return get_wishlist()

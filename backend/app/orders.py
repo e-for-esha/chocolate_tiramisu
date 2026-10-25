@@ -1,10 +1,11 @@
 import json
 import secrets
 
-from flask import Blueprint, jsonify, request
+from fastapi import APIRouter, Depends
 
 from . import notify
 from .cart import _find_cart, cart_lines
+from .context import ctx
 from .db import get_db, query_all, query_one
 from .delivery import check_slot, get_zone, parse_date
 from .errors import ApiError
@@ -13,7 +14,7 @@ from .pricing import compute_totals
 from .ratelimit import rate_limited
 from .validation import Fields, json_body
 
-bp = Blueprint('orders', __name__, url_prefix='/api/orders')
+router = APIRouter(prefix='/api/orders', tags=['orders'])
 
 PAYMENT_METHODS = ('bKash', 'COD')
 STATUS_LABELS = {
@@ -133,8 +134,7 @@ def confirm_order(order_id, payment_status, actor='system', note=''):
 
 # --- endpoints -------------------------------------------------------------
 
-@bp.post('')
-@rate_limited(20, 300)
+@router.post('', status_code=201, dependencies=[Depends(rate_limited(20, 300))])
 def create_order():
     from .payments import expire_stale_payments, start_bkash_payment
 
@@ -165,12 +165,12 @@ def create_order():
     expire_stale_payments()
     db = get_db()
     db.commit()
-    # Lock the database for writing so the capacity check and the insert can't interleave
-    db.execute('BEGIN IMMEDIATE')
+    # Lock writes so the capacity check and the insert can't interleave with another checkout
+    db.lock_writes()
     try:
         window = check_slot(day, data['timeWindow'], sweep=False)
         number = _new_order_number(db)
-        cur = db.execute(
+        order_id = db.insert(
             """INSERT INTO orders (number, user_id, session_token, email, phone, recipient_name, zone_id, zone_name,
                  address, instructions, delivery_date, window_id, window_label, subtotal_bdt, subtotal_usd,
                  discount_bdt, discount_usd, delivery_fee_bdt, delivery_fee_usd, total_bdt, total_usd,
@@ -181,7 +181,6 @@ def create_order():
              totals['subtotalUsd'], totals['discountBdt'], totals['discountUsd'], totals['shippingBdt'],
              totals['shippingUsd'], totals['totalBdt'], totals['totalUsd'], totals['voucherCode'],
              cart['gift_note'], cart['ribbon_color'], method))
-        order_id = cur.lastrowid
         db.executemany(
             """INSERT INTO order_items (order_id, product_id, name, price_bdt, price_usd, quantity, box_config)
                VALUES (?, ?, ?, ?, ?, ?, ?)""",
@@ -200,39 +199,38 @@ def create_order():
         payment = start_bkash_payment(order_id)
 
     order = query_one('SELECT * FROM orders WHERE id = ?', (order_id,))
-    return jsonify({'order': serialize_order(order), 'payment': payment}), 201
+    return {'order': serialize_order(order), 'payment': payment}
 
 
-@bp.get('')
-@login_required
+@router.get('', dependencies=[Depends(login_required)])
 def my_orders():
     rows = query_all('SELECT * FROM orders WHERE user_id = ? ORDER BY id DESC', (current_user()['id'],))
-    return jsonify({'orders': [serialize_order(r) for r in rows]})
+    return {'orders': [serialize_order(r) for r in rows]}
 
 
-@bp.get('/track')
-@rate_limited(30, 300)
+@router.get('/track', dependencies=[Depends(rate_limited(30, 300))])
 def track_order():
-    number = request.args.get('number', '').strip().upper()
-    email = request.args.get('email', '').strip()
+    args = ctx().request.query_params
+    number = args.get('number', '').strip().upper()
+    email = args.get('email', '').strip()
     order = query_one('SELECT * FROM orders WHERE number = ? AND email = ?', (number, email)) if number and email else None
     if order is None:
         raise ApiError("We couldn't find an order with that number and email.", 404, 'order_not_found')
-    return jsonify({'order': serialize_order(order)})
+    return {'order': serialize_order(order)}
 
 
-@bp.get('/<number>')
-def order_detail(number):
-    return jsonify({'order': serialize_order(get_viewable_order(number))})
+@router.get('/{number}')
+def order_detail(number: str):
+    return {'order': serialize_order(get_viewable_order(number))}
 
 
-@bp.post('/<number>/cancel')
-def cancel_order(number):
+@router.post('/{number}/cancel')
+def cancel_order(number: str):
     order = get_viewable_order(number)
     if order['status'] not in CANCELLABLE:
         raise ApiError('This order can no longer be cancelled.', 409, 'not_cancellable')
     cancel(order, 'customer')
-    return jsonify({'order': serialize_order(query_one('SELECT * FROM orders WHERE id = ?', (order['id'],)))})
+    return {'order': serialize_order(query_one('SELECT * FROM orders WHERE id = ?', (order['id'],)))}
 
 
 def cancel(order, actor, note=''):

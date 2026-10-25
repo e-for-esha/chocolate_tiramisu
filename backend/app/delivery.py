@@ -1,12 +1,13 @@
 from datetime import date, datetime, timedelta, timezone
 
-from flask import Blueprint, jsonify, request
+from fastapi import APIRouter
 
+from .context import ctx
 from .db import query_all, query_one
 from .errors import ApiError
 from .pricing import get_setting
 
-bp = Blueprint('delivery', __name__, url_prefix='/api/delivery')
+router = APIRouter(prefix='/api/delivery', tags=['delivery'])
 
 # Bangladesh has no daylight saving, so a fixed offset avoids needing tzdata
 DHAKA = timezone(timedelta(hours=6))
@@ -91,28 +92,28 @@ def check_slot(day, window_id, sweep=True):
     return window
 
 
-@bp.get('/zones')
+@router.get('/zones')
 def zones():
     rows = query_all('SELECT * FROM delivery_zones ORDER BY sort_order')
-    return jsonify({'zones': [serialize_zone(r) for r in rows]})
+    return {'zones': [serialize_zone(r) for r in rows]}
 
 
-@bp.get('/windows')
+@router.get('/windows')
 def windows():
     rows = query_all('SELECT * FROM time_windows ORDER BY sort_order')
-    return jsonify({'windows': [{'id': r['id'], 'label': r['label'], 'subtext': r['subtext']} for r in rows]})
+    return {'windows': [{'id': r['id'], 'label': r['label'], 'subtext': r['subtext']} for r in rows]}
 
 
-@bp.get('/dates')
+@router.get('/dates')
 def dates():
     first, last = date_range()
     blocked = [r['date'] for r in query_all(
         'SELECT date FROM slot_overrides WHERE window_id IS NULL AND blocked = 1 AND date BETWEEN ? AND ?',
         (first.isoformat(), last.isoformat()))]
-    return jsonify({'min': first.isoformat(), 'max': last.isoformat(), 'blocked': blocked})
+    return {'min': first.isoformat(), 'max': last.isoformat(), 'blocked': blocked}
 
 
-@bp.get('/slots')
+@router.get('/slots')
 def slots():
-    day = parse_date(request.args.get('date'))
-    return jsonify({'date': day.isoformat(), 'slots': slot_availability(day)})
+    day = parse_date(ctx().request.query_params.get('date'))
+    return {'date': day.isoformat(), 'slots': slot_availability(day)}

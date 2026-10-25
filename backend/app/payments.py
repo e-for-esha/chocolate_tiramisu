@@ -8,15 +8,16 @@ import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
-from flask import Blueprint, current_app, jsonify
+from fastapi import APIRouter
 
 from . import notify
+from .context import ctx
 from .db import get_db, query_all, query_one
 from .errors import ApiError
 from .orders import add_event, can_view, confirm_order, serialize_order
 from .validation import Fields, json_body
 
-bp = Blueprint('payments', __name__, url_prefix='/api/payments')
+router = APIRouter(prefix='/api/payments', tags=['payments'])
 
 BKASH_TIMEOUT_SECONDS = 120
 MAX_ATTEMPTS = 3
@@ -58,10 +59,10 @@ def start_bkash_payment(order_id):
     order = db.execute('SELECT * FROM orders WHERE id = ?', (order_id,)).fetchone()
     # Whole seconds, so the stored time (no microseconds) gives back exactly 120 s
     expires = _now().replace(microsecond=0) + timedelta(seconds=BKASH_TIMEOUT_SECONDS)
-    cur = db.execute('INSERT INTO payments (order_id, amount_bdt, expires_at) VALUES (?, ?, ?)',
-                     (order_id, order['total_bdt'], _db_time(expires)))
+    payment_id = db.insert('INSERT INTO payments (order_id, amount_bdt, expires_at) VALUES (?, ?, ?)',
+                           (order_id, order['total_bdt'], _db_time(expires)))
     db.commit()
-    return serialize_payment(query_one('SELECT * FROM payments WHERE id = ?', (cur.lastrowid,)))
+    return serialize_payment(query_one('SELECT * FROM payments WHERE id = ?', (payment_id,)))
 
 
 def _fail(payment, reason):
@@ -114,16 +115,16 @@ def _response(payment_id, extra=None):
     order = query_one('SELECT * FROM orders WHERE id = ?', (payment['order_id'],))
     body = {'payment': serialize_payment(payment), 'order': serialize_order(order)}
     body.update(extra or {})
-    return jsonify(body)
+    return body
 
 
-@bp.get('/<int:payment_id>')
-def payment_status(payment_id):
+@router.get('/{payment_id:int}')
+def payment_status(payment_id: int):
     return _response(_load(payment_id)['id'])
 
 
-@bp.post('/<int:payment_id>/wallet')
-def submit_wallet(payment_id):
+@router.post('/{payment_id:int}/wallet')
+def submit_wallet(payment_id: int):
     payment = _load(payment_id, 'wallet')
     fields = Fields(json_body())
     wallet = fields.text('wallet', max_len=11)
@@ -138,12 +139,12 @@ def submit_wallet(payment_id):
                (wallet[:3] + '*****' + wallet[-3:], wallet, otp, payment['id']))
     db.commit()
     notify.sms(wallet, f'Your bKash verification code is {otp}. (Simulated message)')
-    extra = {'demoOtp': otp} if current_app.config['DEMO_MODE'] else {}
+    extra = {'demoOtp': otp} if ctx().config['DEMO_MODE'] else {}
     return _response(payment['id'], extra)
 
 
-@bp.post('/<int:payment_id>/otp')
-def submit_otp(payment_id):
+@router.post('/{payment_id:int}/otp')
+def submit_otp(payment_id: int):
     payment = _load(payment_id, 'otp')
     otp = json_body().get('otp')
     if not isinstance(otp, str) or not hmac.compare_digest(otp, payment['otp'] or ''):
@@ -154,8 +155,8 @@ def submit_otp(payment_id):
     return _response(payment['id'])
 
 
-@bp.post('/<int:payment_id>/confirm')
-def confirm_payment(payment_id):
+@router.post('/{payment_id:int}/confirm')
+def confirm_payment(payment_id: int):
     payment = _load(payment_id, 'pin')
     pin = json_body().get('pin')
     if not isinstance(pin, str) or not PIN_RE.match(pin):
@@ -173,8 +174,8 @@ def confirm_payment(payment_id):
     return _response(payment['id'])
 
 
-@bp.post('/<int:payment_id>/cancel')
-def cancel_payment(payment_id):
+@router.post('/{payment_id:int}/cancel')
+def cancel_payment(payment_id: int):
     payment = _load(payment_id)
     if payment['step'] not in ('paid', 'failed'):
         _fail(payment, 'Payment cancelled by the customer.')

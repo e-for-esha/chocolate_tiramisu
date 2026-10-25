@@ -1,10 +1,11 @@
+from app.context import app_context
 from app.pricing import compute_totals, percent_of
 from tests.base import ApiTestCase
 
 
 class PricingTests(ApiTestCase):
     def totals(self, lines, voucher=None):
-        with self.app.app_context():
+        with app_context(self.app):
             return compute_totals(lines, voucher)
 
     def test_percent_rounds_half_up_like_the_storefront(self):

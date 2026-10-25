@@ -7,10 +7,10 @@ from tests.test_orders import checkout
 
 class AdminTests(ApiTestCase):
     def place_cod_order(self):
-        guest = self.app.test_client()
+        guest = self.new_client()
         h = {'X-Requested-With': 'fetch'}
         guest.post('/api/cart/items', json={'productId': 'classic-milanese'}, headers=h)
-        return guest.post('/api/orders', json=checkout(), headers=h).get_json()['order']['number']
+        return guest.post('/api/orders', json=checkout(), headers=h).json()['order']['number']
 
     def sign_in_admin(self):
         return self.sign_in('admin@esha.local', 'Admin@1234')
@@ -24,18 +24,18 @@ class AdminTests(ApiTestCase):
     def test_order_moves_forward_one_step_and_notifies(self):
         number = self.place_cod_order()
         self.sign_in_admin()
-        self.assertEqual([o['number'] for o in self.get('/api/admin/orders').get_json()['orders']], [number])
+        self.assertEqual([o['number'] for o in self.get('/api/admin/orders').json()['orders']], [number])
         self.assertEqual(self.post(f'/api/admin/orders/{number}/status', {'status': 'delivered'}).status_code, 409)
         for status in ('in_production', 'dispatched', 'delivered'):
-            order = self.post(f'/api/admin/orders/{number}/status', {'status': status}).get_json()['order']
+            order = self.post(f'/api/admin/orders/{number}/status', {'status': status}).json()['order']
             self.assertEqual(order['status'], status)
         self.assertEqual(order['events'][-1]['actor'], 'admin@esha.local')
-        order = self.post(f'/api/admin/orders/{number}/cod-paid').get_json()['order']
+        order = self.post(f'/api/admin/orders/{number}/cod-paid').json()['order']
         self.assertEqual(order['paymentStatus'], 'paid')
-        self.assertEqual(self.get('/api/admin/orders').get_json()['orders'], [])
-        outbox = self.get('/api/admin/outbox').get_json()['messages']
+        self.assertEqual(self.get('/api/admin/orders').json()['orders'], [])
+        outbox = self.get('/api/admin/outbox').json()['messages']
         self.assertTrue(any(m['channel'] == 'sms' and 'delivered' in m['body'] for m in outbox))
-        self.assertTrue(any(e['action'] == 'order.status' for e in self.get('/api/admin/audit').get_json()['entries']))
+        self.assertTrue(any(e['action'] == 'order.status' for e in self.get('/api/admin/audit').json()['entries']))
 
     def test_staff_cancel_and_production_lock(self):
         number = self.place_cod_order()
@@ -43,7 +43,7 @@ class AdminTests(ApiTestCase):
         self.post(f'/api/admin/orders/{number}/status', {'status': 'in_production'})
         self.assertEqual(self.post(f'/api/admin/orders/{number}/cancel').status_code, 409)
         other = self.place_cod_order()
-        self.assertEqual(self.post(f'/api/admin/orders/{other}/cancel').get_json()['order']['status'], 'cancelled')
+        self.assertEqual(self.post(f'/api/admin/orders/{other}/cancel').json()['order']['status'], 'cancelled')
 
     def test_product_create_update_and_deactivate(self):
         self.sign_in_admin()
@@ -51,19 +51,19 @@ class AdminTests(ApiTestCase):
                'description': 'Sicilian pistachio and rose.', 'weight': '500g', 'image': 'https://example.com/p.jpg',
                'priceBdt': 1900, 'priceUsd': 44, 'flavorNotes': ['Pistachio'], 'dietary': ['alcohol-free']}
         res = self.post('/api/admin/products', new)
-        self.assertEqual(res.status_code, 201, res.get_json())
-        self.assertEqual(res.get_json()['product']['id'], 'pistachio-rose-tin')
+        self.assertEqual(res.status_code, 201, res.json())
+        self.assertEqual(res.json()['product']['id'], 'pistachio-rose-tin')
         self.assertEqual(self.get('/api/products/pistachio-rose-tin').status_code, 200)
 
         self.assertEqual(self.patch('/api/admin/products/pistachio-rose-tin', {'priceBdt': -5}).status_code, 422)
-        product = self.patch('/api/admin/products/pistachio-rose-tin', {'priceBdt': 2000, 'isActive': False}).get_json()['product']
+        product = self.patch('/api/admin/products/pistachio-rose-tin', {'priceBdt': 2000, 'isActive': False}).json()['product']
         self.assertEqual((product['priceBdt'], product['isActive']), (2000, False))
         self.assertEqual(self.get('/api/products/pistachio-rose-tin').status_code, 404)
 
     def test_vouchers(self):
         self.sign_in_admin()
         res = self.post('/api/admin/vouchers', {'code': 'eid15', 'type': 'percent', 'percent': 15, 'maxUses': 1})
-        self.assertEqual(res.status_code, 201, res.get_json())
+        self.assertEqual(res.status_code, 201, res.json())
         self.assertEqual(self.post('/api/admin/vouchers', {'code': 'EID15', 'type': 'percent', 'percent': 5}).status_code, 409)
         self.patch('/api/admin/vouchers/EID15', {'isActive': False})
         self.post('/api/cart/items', {'productId': 'classic-milanese'})
@@ -72,22 +72,22 @@ class AdminTests(ApiTestCase):
     def test_delivery_fees_capacity_and_overrides(self):
         self.sign_in_admin()
         self.patch('/api/admin/zones/uttara', {'feeBdt': 700, 'feeUsd': 8})
-        self.assertEqual(self.get('/api/delivery/zones').get_json()['zones'][3]['feeBdt'], 700)
+        self.assertEqual(self.get('/api/delivery/zones').json()['zones'][3]['feeBdt'], 700)
         day = (today_dhaka() + timedelta(days=3)).isoformat()
         self.put('/api/admin/slots', {'date': day, 'windowId': 'evening', 'blocked': True})
-        slots = {s['id']: s for s in self.get(f'/api/delivery/slots?date={day}').get_json()['slots']}
+        slots = {s['id']: s for s in self.get(f'/api/delivery/slots?date={day}').json()['slots']}
         self.assertFalse(slots['evening']['available'])
         self.assertTrue(slots['morning']['available'])
-        override_id = self.get('/api/admin/delivery').get_json()['overrides'][0]['id']
+        override_id = self.get('/api/admin/delivery').json()['overrides'][0]['id']
         self.delete(f'/api/admin/slots/{override_id}')
-        slots = {s['id']: s for s in self.get(f'/api/delivery/slots?date={day}').get_json()['slots']}
+        slots = {s['id']: s for s in self.get(f'/api/delivery/slots?date={day}').json()['slots']}
         self.assertTrue(slots['evening']['available'])
-        data = self.patch('/api/admin/settings', {'freeDeliveryThresholdBdt': 5000, 'freeDeliveryThresholdUsd': 120}).get_json()
+        data = self.patch('/api/admin/settings', {'freeDeliveryThresholdBdt': 5000, 'freeDeliveryThresholdUsd': 120}).json()
         self.assertEqual(data['freeDeliveryThresholdBdt'], 5000)
 
     def test_roles(self):
         me = self.sign_in_admin()
-        users = self.get('/api/admin/users').get_json()['users']
+        users = self.get('/api/admin/users').json()['users']
         customer = next(u for u in users if u['email'] == 'customer@esha.local')
         self.patch(f"/api/admin/users/{customer['id']}", {'role': 'staff'})
         self.assertEqual(self.patch(f"/api/admin/users/{me['id']}", {'role': 'customer'}).status_code, 409)
