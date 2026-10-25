@@ -6,6 +6,7 @@ Online store for artisanal tiramisu (university project). Payments, email and SM
 | --- | --- |
 | `frontend/` | Vite + Tailwind CSS + vanilla JavaScript |
 | `backend/` | Flask + SQLite (Flask is the only dependency) |
+| `backend-fastapi/` | The same API in FastAPI + SQLite: same routes, responses, schema and tests (use one or the other) |
 
 ## Run it
 
@@ -22,6 +23,18 @@ python3 -m venv .venv
 ```
 
 On Windows use `.venv\Scripts\` instead of `.venv/bin/`.
+
+Or run the FastAPI backend instead, on the same port:
+
+```sh
+cd backend-fastapi
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python -m app init-db           # same as flask init-db; add --reset to start over
+.venv/bin/uvicorn app:create_app --factory --port 5000
+```
+
+Interactive API docs are at http://localhost:5000/docs. Tests: `.venv/bin/python -m unittest discover -s tests -t .`
 
 **2. Frontend** (http://localhost:3000)
 
