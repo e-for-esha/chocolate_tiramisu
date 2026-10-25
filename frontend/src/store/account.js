@@ -10,6 +10,7 @@ export async function loadSession() {
   } catch {
     state.user = null;
   }
+  state.sessionLoading = false;
   notify();
 }
 

@@ -44,8 +44,12 @@ import {
   selectedCity,
   resetToken,
   setResetToken,
-  setPrefillEmail
+  setPrefillEmail,
+  authPending,
+  setAuthPending,
+  AUTH_BUSY_LABELS
 } from './views/accountView.js';
+import { markBusy } from './components/loaders.js';
 import {
   loadSession,
   signIn,
@@ -156,35 +160,44 @@ const PROFILE_FIELD_IDS = {
 
 // Sign in, sign up, request a reset link, or set a new password, depending on the auth card's mode
 async function submitAuthForm() {
+  if (authPending) return;
+  const mode = accountMode;
   const value = id => document.getElementById(id)?.value.trim() || '';
+  const email = value('auth-email');
+  const password = document.getElementById('auth-password')?.value || '';
+  const name = value('auth-fullname');
+
+  // Busy straight away, on the live button: re-rendering now would clear what was typed.
+  // The flag keeps it busy if something else re-renders meanwhile.
+  setAuthPending(true);
+  markBusy(document.querySelector('#auth-form button[type="submit"]'), AUTH_BUSY_LABELS[mode]);
+
+  let result;
   try {
-    if (accountMode === 'forgot') {
-      const email = value('auth-email');
-      const result = await requestPasswordReset(email);
-      setResetLinkSentTo(email, result.demoResetToken);
-    } else if (accountMode === 'reset') {
-      const { email } = await resetPassword(resetToken, document.getElementById('auth-password').value);
-      setAccountMode('signin');
-      setPrefillEmail(email);
-      history.replaceState(null, '', '/account');
-      showToast('Password updated. Please sign in with your new password.');
-    } else if (accountMode === 'signup') {
-      const user = await signUp({
-        name: value('auth-fullname'),
-        email: value('auth-email'),
-        password: document.getElementById('auth-password').value,
-        city: selectedCity
-      });
-      showToast(`Welcome to the Atelier, ${user.name}!`);
-    } else {
-      const user = await signIn(value('auth-email'), document.getElementById('auth-password').value);
-      showToast(`Welcome back, ${user.name}!`);
-    }
-    renderApp();
+    if (mode === 'forgot') result = await requestPasswordReset(email);
+    else if (mode === 'reset') result = await resetPassword(resetToken, password);
+    else if (mode === 'signup') result = await signUp({ name, email, password, city: selectedCity });
+    else result = await signIn(email, password);
   } catch (err) {
+    setAuthPending(false);
     showToast(err.message);
     showFieldErrors(err.fields, AUTH_FIELD_IDS);
+    return;
   }
+
+  // Done before anything re-renders, so the button never sticks in its busy state
+  setAuthPending(false);
+  if (mode === 'forgot') {
+    setResetLinkSentTo(email, result.demoResetToken);
+  } else if (mode === 'reset') {
+    setAccountMode('signin');
+    setPrefillEmail(result.email);
+    history.replaceState(null, '', '/account');
+    showToast('Password updated. Please sign in with your new password.');
+  } else {
+    showToast(mode === 'signup' ? `Welcome to the Atelier, ${result.name}!` : `Welcome back, ${result.name}!`);
+  }
+  renderApp();
 }
 
 let placingOrder = false;
@@ -289,7 +302,7 @@ function renderApp() {
   attachEventHandlers();
   bindAdminHandlers(renderApp);
   // First visit to a console tab: fetch its data
-  if (state.activePage === 'admin' && isStaff() && !adminState.data[adminState.tab] && !adminState.loading && !adminState.error) {
+  if (state.activePage === 'admin' && isStaff() && !adminState.loaded[adminState.tab] && !adminState.loading && !adminState.error) {
     loadAdminTab(renderApp);
   }
   if (focusId) {

@@ -4,6 +4,7 @@ import { escapeHtml } from '../utils.js';
 import { renderOrderTimeline, renderOrderRow, isActiveOrder } from '../components/orderViews.js';
 import { BD_PHONE_PATTERN } from '../data/delivery.js';
 import { delivery } from '../store/delivery.js';
+import { skeleton, spinner } from '../components/loaders.js';
 
 export const CITY_OPTIONS = [
   { value: 'Milano (Via Monte Napoleone)', label: 'Milano', subtext: 'Via Monte Napoleone Atelier' },
@@ -21,6 +22,38 @@ export let accountMode = 'signin'; // 'signin' | 'signup' | 'forgot' | 'reset'
 export function setAccountMode(mode) {
   accountMode = mode;
   if (mode !== 'forgot') resetLinkSentTo = '';
+}
+
+// True while a sign-in, sign-up or password request is in flight
+export let authPending = false;
+export function setAuthPending(pending) {
+  authPending = pending;
+}
+
+export const AUTH_SUBMIT_LABELS = {
+  signin: 'Sign in to Atelier',
+  signup: 'Create Atelier Account',
+  forgot: 'Send reset link',
+  reset: 'Update password'
+};
+export const AUTH_BUSY_LABELS = {
+  signin: 'Signing in…',
+  signup: 'Creating your account…',
+  forgot: 'Sending reset link…',
+  reset: 'Updating password…'
+};
+
+// Placeholder for the auth card while we find out whether someone is signed in
+function renderSessionSkeleton() {
+  return `
+    <div class="bg-[#f6f3f0] p-6 md:p-10 rounded-xl shadow-sm border border-[#eae8e5] flex flex-col gap-6" role="status">
+      <span class="sr-only">Loading your account</span>
+      ${skeleton('h-11 w-full rounded-lg')}
+      <div class="flex flex-col gap-2">${skeleton('h-3 w-28')}${skeleton('h-11 w-full rounded-lg')}</div>
+      <div class="flex flex-col gap-2">${skeleton('h-3 w-24')}${skeleton('h-11 w-full rounded-lg')}</div>
+      ${skeleton('h-[52px] w-full rounded-lg')}
+    </div>
+  `;
 }
 
 // Email the (simulated) reset link was sent to; shows the confirmation panel
@@ -174,7 +207,7 @@ export function renderAccountView() {
 
           <!-- Right Column: Authentication Card / Member Vault (7 cols) -->
           <div class="lg:col-span-7">
-            ${isMember ? `
+            ${state.sessionLoading ? renderSessionSkeleton() : isMember ? `
               <!-- Member Vault Active Screen -->
               <div class="bg-[#f6f3f0] p-6 md:p-8 rounded-xl shadow-sm border border-[#eae8e5] flex flex-col gap-6">
                 <div class="flex items-center justify-between pb-4 border-b border-[#d1c4bd]/40">
@@ -317,9 +350,10 @@ export function renderAccountView() {
                   ` : ''}
 
                   <div class="pt-2">
-                    <button class="w-full py-4 bg-[#000000] hover:bg-[#785748] text-[#ffffff] font-label-interactive text-[13px] tracking-wider uppercase rounded-lg transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer" type="submit">
-                      <span>${{ signin: 'Sign in to Atelier', signup: 'Create Atelier Account', forgot: 'Send reset link', reset: 'Update password' }[accountMode]}</span>
-                      <span class="material-symbols-outlined text-[18px]">arrow_forward</span>
+                    <button class="w-full py-4 bg-[#000000] hover:bg-[#785748] text-[#ffffff] font-label-interactive text-[13px] tracking-wider uppercase rounded-lg transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:cursor-wait disabled:bg-[#785748]" type="submit" ${authPending ? 'disabled aria-busy="true"' : ''}>
+                      ${authPending ? `${spinner(16)}<span>${AUTH_BUSY_LABELS[accountMode]}</span>` : `
+                      <span>${AUTH_SUBMIT_LABELS[accountMode]}</span>
+                      <span class="material-symbols-outlined text-[18px]">arrow_forward</span>`}
                     </button>
                   </div>
                   ${accountMode === 'forgot' || accountMode === 'reset' ? `

@@ -49,6 +49,7 @@ export const state = {
   giftNoteDirty: false, // typed but not yet saved
   ribbonColor: '#241913',
   user: null, // from /api/auth/me: { id, name, email, role, phone, city, address }
+  sessionLoading: true, // until /api/auth/me answers, we don't know who is signed in
   myOrders: [],
   freeShippingThresholdBdt: 3500,
   freeShippingThresholdUsd: 85,

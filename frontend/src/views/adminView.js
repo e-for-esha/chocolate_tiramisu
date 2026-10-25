@@ -3,6 +3,7 @@ import { api, query } from '../api.js';
 import { escapeHtml } from '../utils.js';
 import { ORDER_STATUSES, EXIT_STATUSES, statusLabel } from '../store/orders.js';
 import { formatOrderTotal, renderOrderDetails } from '../components/orderViews.js';
+import { skeleton, spinner, whileBusy } from '../components/loaders.js';
 
 const STAFF_TABS = [
   { id: 'orders', label: 'Orders' },
@@ -26,7 +27,8 @@ export const adminState = {
   date: '',
   loading: false,
   error: '',
-  data: {} // per tab, as returned by the API
+  data: {}, // per tab, as returned by the API
+  loaded: {} // tabs fetched at least once; until then the tab shows placeholders
 };
 
 export function isStaff() {
@@ -66,6 +68,7 @@ export async function loadAdminTab(rerender) {
       adminState.data.users = users.users;
       adminState.data.audit = audit.entries;
     }
+    adminState.loaded[tab] = true;
   } catch (err) {
     adminState.error = err.message;
   } finally {
@@ -76,7 +79,7 @@ export async function loadAdminTab(rerender) {
 
 const th = 'px-3 py-2 text-left font-label-uppercase text-[10px] tracking-wider text-[#80756f]';
 const td = 'px-3 py-3 align-top font-body-sm text-[13px] text-[#1b1c1a]';
-const smallBtn = 'rounded px-2.5 py-1.5 font-label-interactive text-[11px] uppercase tracking-wider';
+const smallBtn = 'inline-flex items-center justify-center gap-1.5 rounded px-2.5 py-1.5 font-label-interactive text-[11px] uppercase tracking-wider disabled:cursor-wait disabled:opacity-60';
 const field = 'rounded border border-[#d1c4bd] bg-white px-2.5 py-1.5 font-body-sm text-[13px] text-[#1b1c1a]';
 const panel = 'rounded-lg border border-[#eae8e5] bg-white';
 
@@ -332,7 +335,41 @@ function renderUsersTab() {
   `;
 }
 
+// --- Loading placeholders ---------------------------------------------------
+
+// Stand-in rows shown the first time a tab loads
+function renderTabSkeleton() {
+  return `
+    <div class="flex flex-wrap items-end gap-3">${skeleton('h-9 w-36')}${skeleton('h-9 w-36')}</div>
+    <div class="flex flex-col gap-3">
+      ${[0, 1, 2, 3].map(() => `
+        <div class="${panel} grid grid-cols-2 gap-3 p-4 md:grid-cols-[1fr_1.2fr_1fr_auto] md:items-center">
+          <span class="flex flex-col gap-2">${skeleton('h-4 w-24')}${skeleton('h-3 w-32')}</span>
+          <span class="flex flex-col gap-2">${skeleton('h-3 w-40')}${skeleton('h-3 w-28')}</span>
+          <span class="flex flex-col gap-2">${skeleton('h-4 w-20')}${skeleton('h-3 w-24')}</span>
+          ${skeleton('h-6 w-20 rounded-full')}
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+// The whole console while the session check is still running
+function renderConsoleSkeleton() {
+  return `
+    <div class="w-full px-4 md:px-8 lg:px-16 py-10 md:py-14" role="status">
+      <span class="sr-only">Loading the atelier console</span>
+      <div class="flex flex-col gap-6">
+        <div class="flex flex-col gap-2">${skeleton('h-3 w-28')}${skeleton('h-9 w-40')}</div>
+        ${skeleton('h-11 w-full rounded-lg')}
+        <div class="flex flex-col gap-4">${renderTabSkeleton()}</div>
+      </div>
+    </div>
+  `;
+}
+
 export function renderAdminView() {
+  if (state.sessionLoading) return renderConsoleSkeleton();
   if (!isStaff()) {
     return `
       <div class="flex min-h-[60vh] flex-col items-center justify-center gap-4 px-4 text-center">
@@ -345,7 +382,9 @@ export function renderAdminView() {
   }
   if (!tabs().some(t => t.id === adminState.tab)) adminState.tab = 'orders';
 
-  const body = {
+  // First visit to a tab shows placeholders; a reload keeps the old data, dimmed, until the new data lands
+  const firstLoad = !adminState.loaded[adminState.tab] && !adminState.error;
+  const body = firstLoad ? renderTabSkeleton() : {
     orders: renderOrdersTab,
     products: renderProductsTab,
     vouchers: renderVouchersTab,
@@ -362,7 +401,7 @@ export function renderAdminView() {
             <span class="font-label-uppercase text-[11px] tracking-widest uppercase text-[#785748] font-bold">Atelier Console</span>
             <h1 class="font-display-hero text-[30px] md:text-[40px] text-[#1b1c1a] leading-tight">${isAdmin() ? 'Admin' : 'Staff'}</h1>
           </div>
-          <button id="admin-refresh" class="${smallBtn} border border-[#d1c4bd] bg-white">${adminState.loading ? 'Loading…' : 'Refresh'}</button>
+          <button id="admin-refresh" class="${smallBtn} border border-[#d1c4bd] bg-white" ${adminState.loading ? 'disabled aria-busy="true"' : ''}>${adminState.loading ? `${spinner(12)}<span>Loading…</span>` : 'Refresh'}</button>
         </div>
         <div class="flex gap-1 overflow-x-auto rounded-lg bg-[#eae8e5] p-1" role="tablist">
           ${tabs().map(tab => `
@@ -370,7 +409,9 @@ export function renderAdminView() {
           `).join('')}
         </div>
         ${adminState.error ? `<p class="rounded-lg bg-[#ffdad6] p-4 font-body-sm text-[13px] text-[#93000a]" role="alert">${escapeHtml(adminState.error)}</p>` : ''}
-        <div class="flex flex-col gap-4">${body}</div>
+        <div class="flex flex-col gap-4 transition-opacity ${adminState.loading && !firstLoad ? 'pointer-events-none opacity-50' : ''}" aria-busy="${adminState.loading}" ${firstLoad ? 'role="status"' : ''}>
+          ${firstLoad ? '<span class="sr-only">Loading</span>' : ''}${body}
+        </div>
       </div>
     </div>
   `;
@@ -378,10 +419,10 @@ export function renderAdminView() {
 
 // --- Event wiring ----------------------------------------------------------
 
-// Run an admin write, toast the result, reload the tab
-async function act(request, message, rerender) {
+// Run an admin write with its control busy, toast the result, reload the tab
+async function act(trigger, busyLabel, request, message, rerender) {
   try {
-    await request;
+    await whileBusy(trigger, busyLabel, request);
     showToast(message);
   } catch (err) {
     showToast(err.message);
@@ -390,6 +431,7 @@ async function act(request, message, rerender) {
 }
 
 const numberOrNull = value => (value === '' || value == null ? null : Number(value));
+const submitButton = e => e.currentTarget.querySelector('[type="submit"]');
 
 export function bindAdminHandlers(rerender) {
   if (state.activePage !== 'admin' || !isStaff()) return;
@@ -416,14 +458,14 @@ export function bindAdminHandlers(rerender) {
   // Orders
   on('[data-admin-advance]', 'click', (e) => {
     const btn = e.currentTarget;
-    act(api.post(`/admin/orders/${btn.dataset.adminAdvance}/status`, { status: btn.dataset.next }), 'Order status updated', rerender);
+    act(btn, 'Updating…', api.post(`/admin/orders/${btn.dataset.adminAdvance}/status`, { status: btn.dataset.next }), 'Order status updated', rerender);
   });
   on('[data-admin-cod-paid]', 'click', (e) => {
-    act(api.post(`/admin/orders/${e.currentTarget.dataset.adminCodPaid}/cod-paid`), 'Cash payment recorded', rerender);
+    act(e.currentTarget, 'Saving…', api.post(`/admin/orders/${e.currentTarget.dataset.adminCodPaid}/cod-paid`), 'Cash payment recorded', rerender);
   });
   on('[data-admin-cancel]', 'click', (e) => {
     const number = e.currentTarget.dataset.adminCancel;
-    act(api.post(`/admin/orders/${number}/cancel`), `Order ${number} cancelled`, rerender);
+    act(e.currentTarget, 'Cancelling…', api.post(`/admin/orders/${number}/cancel`), `Order ${number} cancelled`, rerender);
   });
 
   // Products
@@ -431,7 +473,7 @@ export function bindAdminHandlers(rerender) {
     const id = e.currentTarget.dataset.saveProduct;
     const row = document.querySelector(`[data-product-row="${CSS.escape(id)}"]`);
     const value = name => row.querySelector(`[data-field="${name}"]`);
-    act(api.patch(`/admin/products/${encodeURIComponent(id)}`, {
+    act(e.currentTarget, 'Saving…', api.patch(`/admin/products/${encodeURIComponent(id)}`, {
       priceBdt: Number(value('priceBdt').value),
       priceUsd: Number(value('priceUsd').value),
       isFeatured: value('isFeatured').checked,
@@ -441,7 +483,7 @@ export function bindAdminHandlers(rerender) {
   on('#admin-product-form', 'submit', (e) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    act(api.post('/admin/products', {
+    act(submitButton(e), 'Creating…', api.post('/admin/products', {
       name: form.get('name'),
       edition: form.get('edition'),
       category: form.get('category'),
@@ -461,7 +503,7 @@ export function bindAdminHandlers(rerender) {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
     const type = form.get('type');
-    act(api.post('/admin/vouchers', {
+    act(submitButton(e), 'Creating…', api.post('/admin/vouchers', {
       code: form.get('code'),
       type,
       percent: type === 'percent' ? numberOrNull(form.get('percent')) : null,
@@ -474,26 +516,26 @@ export function bindAdminHandlers(rerender) {
   });
   on('[data-toggle-voucher]', 'change', (e) => {
     const code = e.currentTarget.dataset.toggleVoucher;
-    act(api.patch(`/admin/vouchers/${encodeURIComponent(code)}`, { isActive: e.currentTarget.checked }), `Voucher ${code} updated`, rerender);
+    act(e.currentTarget, '', api.patch(`/admin/vouchers/${encodeURIComponent(code)}`, { isActive: e.currentTarget.checked }), `Voucher ${code} updated`, rerender);
   });
 
   // Delivery
   on('[data-save-zone]', 'click', (e) => {
     const id = e.currentTarget.dataset.saveZone;
-    act(api.patch(`/admin/zones/${id}`, {
+    act(e.currentTarget, 'Saving…', api.patch(`/admin/zones/${id}`, {
       feeBdt: Number(document.getElementById(`zone-bdt-${id}`).value),
       feeUsd: Number(document.getElementById(`zone-usd-${id}`).value)
     }), 'Zone fee saved', rerender);
   });
   on('[data-save-window]', 'click', (e) => {
     const id = e.currentTarget.dataset.saveWindow;
-    act(api.patch(`/admin/windows/${id}`, { capacity: Number(document.getElementById(`window-cap-${id}`).value) }),
+    act(e.currentTarget, 'Saving…', api.patch(`/admin/windows/${id}`, { capacity: Number(document.getElementById(`window-cap-${id}`).value) }),
       'Capacity saved', rerender);
   });
   on('#admin-override-form', 'submit', (e) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    act(api.put('/admin/slots', {
+    act(submitButton(e), 'Saving…', api.put('/admin/slots', {
       date: form.get('date'),
       windowId: form.get('windowId') || null,
       capacity: numberOrNull(form.get('capacity')),
@@ -501,12 +543,12 @@ export function bindAdminHandlers(rerender) {
     }), 'Delivery rule saved', rerender);
   });
   on('[data-remove-override]', 'click', (e) => {
-    act(api.delete(`/admin/slots/${e.currentTarget.dataset.removeOverride}`), 'Rule removed', rerender);
+    act(e.currentTarget, 'Removing…', api.delete(`/admin/slots/${e.currentTarget.dataset.removeOverride}`), 'Rule removed', rerender);
   });
   on('#admin-threshold-form', 'submit', (e) => {
     e.preventDefault();
     const form = new FormData(e.currentTarget);
-    act(api.patch('/admin/settings', {
+    act(submitButton(e), 'Saving…', api.patch('/admin/settings', {
       freeDeliveryThresholdBdt: Number(form.get('bdt')),
       freeDeliveryThresholdUsd: Number(form.get('usd'))
     }), 'Free delivery threshold saved', rerender);
@@ -514,6 +556,6 @@ export function bindAdminHandlers(rerender) {
 
   // Users
   on('[data-user-role]', 'change', (e) => {
-    act(api.patch(`/admin/users/${e.currentTarget.dataset.userRole}`, { role: e.currentTarget.value }), 'Role updated', rerender);
+    act(e.currentTarget, '', api.patch(`/admin/users/${e.currentTarget.dataset.userRole}`, { role: e.currentTarget.value }), 'Role updated', rerender);
   });
 }
