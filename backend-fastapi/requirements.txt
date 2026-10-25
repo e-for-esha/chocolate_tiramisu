@@ -1,8 +1,0 @@
-fastapi==0.162.0
-uvicorn==0.54.0
-# SessionMiddleware signs the cookie with it
-itsdangerous==2.2.0
-# Same password hashes as the Flask backend, so either one can use the same database
-Werkzeug==3.1.9
-# Tests only (FastAPI's TestClient)
-httpx==0.28.1
