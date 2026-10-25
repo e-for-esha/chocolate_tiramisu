@@ -54,7 +54,7 @@ cd backend && .venv/bin/flask --app app init-db --reset
 ## What's where
 
 - **Storefront**: Home, Menu (search, filters, pagination), Build a Box, Cart, Checkout (zones, date + time-window slots, bKash or Cash on Delivery), Account (orders, tracking, profile, wishlist), Order Tracking, Contact, content pages.
-- **Admin console** (`#/admin`): orders and status changes, products, vouchers, delivery fees and capacity, messages (enquiries + outbox), users and audit log. Staff see Orders and Messages; admins see everything.
+- **Admin console** (`/admin`): orders and status changes, products, vouchers, delivery fees and capacity, messages (enquiries + outbox), users and audit log. Staff see Orders and Messages; admins see everything.
 - **API**: JSON under `/api`, errors as `{"error": {"code", "message", "fields"}}`. Writes need the `X-Requested-With: fetch` header (CSRF guard). See `backend/app/*.py`.
 
 ## Tests

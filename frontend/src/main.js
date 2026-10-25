@@ -18,7 +18,7 @@ import {
   saveGift,
   setCartZone,
   loadCart,
-  hashParams
+  urlParams
 } from './state.js';
 import { cachedProduct, fetchProduct, loadFeatured, loadBoxOptions } from './store/catalog.js';
 import { renderHeader } from './components/header.js';
@@ -129,8 +129,8 @@ function showOrderConfirmed(order) {
   state.giftNoteDirty = false;
   loadCart();
 loadSession();
-// Arriving from a (simulated) reset email: #/account?reset=TOKEN
-const linkToken = hashParams().get('reset');
+// Arriving from a (simulated) reset email: /account?reset=TOKEN
+const linkToken = urlParams().get('reset');
 if (linkToken) {
   setResetToken(linkToken);
   setAccountMode('reset');
@@ -166,7 +166,7 @@ async function submitAuthForm() {
       const { email } = await resetPassword(resetToken, document.getElementById('auth-password').value);
       setAccountMode('signin');
       setPrefillEmail(email);
-      history.replaceState(null, '', '#/account');
+      history.replaceState(null, '', '/account');
       showToast('Password updated. Please sign in with your new password.');
     } else if (accountMode === 'signup') {
       const user = await signUp({
@@ -1076,8 +1076,8 @@ window.addEventListener('resize', () => {
 });
 
 
-// Keep the URL hash in sync so a reload restores the current page
-window.addEventListener('hashchange', () => {
+// Back/forward buttons: follow the path the browser moved to
+window.addEventListener('popstate', () => {
   const page = pageFromLocation();
   if (page !== state.activePage) navigateTo(page);
 });

@@ -3,17 +3,35 @@ import { api, query } from './api.js';
 const VALID_PAGES = ['home', 'menu', 'cart', 'checkout', 'account', 'build-box', 'gallery', 'contact', 'track',
   'delivery', 'allergens', 'gifting', 'masterclasses', 'privacy', 'terms', 'admin'];
 
-// Deep links live in the hash so a reload lands on the page we left.
+// Each page has a real path (/admin, /menu); home is "/".
+export function pathFor(page) {
+  return page === 'home' ? '/' : `/${page}`;
+}
+
+// Old #/page links still work: rewrite them to the real path before we read it.
+// Unknown paths fall back to home.
+function normaliseLocation() {
+  const { hash, pathname, search } = window.location;
+  if (hash.startsWith('#/')) {
+    const [page, query] = hash.slice(2).split('?');
+    history.replaceState(null, '', pathFor(page.replace(/\/$/, '') || 'home') + (query ? `?${query}` : ''));
+  } else if (pathname.length > 1 && pathname.endsWith('/')) {
+    history.replaceState(null, '', pathname.replace(/\/+$/, '') + search);
+  }
+}
+
 export function pageFromLocation() {
-  const page = (window.location.hash || '').replace(/^#\/?/, '').split('?')[0];
+  const page = window.location.pathname.replace(/^\/+|\/+$/g, '');
   return VALID_PAGES.includes(page) ? page : 'home';
 }
 
-// Query parameters after the page in the hash, e.g. #/account?reset=TOKEN
-export function hashParams() {
-  const query = (window.location.hash || '').split('?')[1] || '';
-  return new URLSearchParams(query);
+// Query parameters on the current URL, e.g. /account?reset=TOKEN
+export function urlParams() {
+  return new URLSearchParams(window.location.search);
 }
+
+normaliseLocation();
+if (pathFor(pageFromLocation()) !== window.location.pathname) history.replaceState(null, '', '/');
 
 export const state = {
   activePage: pageFromLocation(), // 'home' | 'menu' | 'cart' | 'checkout' | 'account' | 'build-box' | 'gallery'
@@ -125,8 +143,8 @@ export function navigateTo(page) {
   state.activePage = page;
   markMobileMenuClosing();
   if (pageChanged) {
-    const target = `#/${page}`;
-    if (window.location.hash !== target) window.location.hash = target;
+    const target = pathFor(page);
+    if (window.location.pathname !== target) history.pushState(null, '', target);
     startPageLoad();
   }
   window.scrollTo({ top: 0, behavior: 'smooth' });

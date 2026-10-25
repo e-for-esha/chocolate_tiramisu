@@ -126,7 +126,7 @@ def forgot_password():
         expires = datetime.now(timezone.utc) + timedelta(minutes=RESET_TOKEN_MINUTES)
         execute('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
                 (user['id'], _hash_token(token), expires.strftime('%Y-%m-%d %H:%M:%S')))
-        link = f"{current_app.config['FRONTEND_URL']}/#/account?reset={token}"
+        link = f"{current_app.config['FRONTEND_URL']}/account?reset={token}"
         notify.email(email, 'Reset your password',
                      f'Hello {user["name"]},\n\nUse this link within {RESET_TOKEN_MINUTES} minutes to choose a '
                      f'new password:\n{link}\n\nIf you did not ask for this, ignore this email.')
