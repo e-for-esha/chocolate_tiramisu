@@ -47,9 +47,14 @@ import {
   setPrefillEmail,
   authPending,
   setAuthPending,
-  AUTH_BUSY_LABELS
+  AUTH_BUSY_LABELS,
+  setAccountTab,
+  signingOut,
+  setSigningOut,
+  signedOut,
+  setSignedOut
 } from './views/accountView.js';
-import { markBusy } from './components/loaders.js';
+import { markBusy, whileBusy } from './components/loaders.js';
 import {
   loadSession,
   signIn,
@@ -72,12 +77,15 @@ import { renderGalleryView } from './views/galleryView.js';
 import { renderContactView, contactDraft, contactSending, setContactStatus, clearContactDraft } from './views/contactView.js';
 import { renderInfoView } from './views/infoView.js';
 import { renderAdminView, bindAdminHandlers, loadAdminTab, adminState, isStaff } from './views/adminView.js';
-import { renderTrackView, setTrackLookup, prefillTrackLookup } from './views/trackView.js';
+import { renderTrackView, setTrackLookup, prefillTrackLookup, trackLookup } from './views/trackView.js';
 import { 
   renderWishlistModal, 
   renderOrderSuccessModal, 
+  renderCartDrawer,
   renderToast,
   setWishlistModal,
+  setCartDrawer,
+  cartDrawerOpen,
   setOrderSuccessModal,
   orderSuccessModal
 } from './components/modals.js';
@@ -226,6 +234,30 @@ async function placeOrder() {
   }
 }
 
+// Every render replaces the DOM. A fresh <img> paints blank until it decodes, even
+// from cache, which shows as a flash — so carry loaded images over into the new markup.
+function takeLoadedImages() {
+  const bySrc = new Map();
+  root.querySelectorAll('img').forEach(img => {
+    if (!img.complete || !img.naturalWidth) return;
+    const src = img.getAttribute('src');
+    if (!bySrc.has(src)) bySrc.set(src, []);
+    bySrc.get(src).push(img);
+  });
+  return bySrc;
+}
+
+function reuseLoadedImages(bySrc) {
+  root.querySelectorAll('img').forEach(fresh => {
+    const old = bySrc.get(fresh.getAttribute('src'))?.shift();
+    if (!old) return;
+    // Take the new markup's attributes (class, alt…); src is unchanged so nothing reloads
+    [...old.attributes].forEach(attr => { if (!fresh.hasAttribute(attr.name)) old.removeAttribute(attr.name); });
+    [...fresh.attributes].forEach(attr => { if (old.getAttribute(attr.name) !== attr.value) old.setAttribute(attr.name, attr.value); });
+    fresh.replaceWith(old);
+  });
+}
+
 function renderApp() {
   let mainContent = '';
   switch (state.activePage) {
@@ -276,6 +308,7 @@ function renderApp() {
   const focusId = active?.id && root.contains(active) ? active.id : null;
   const caret = focusId && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
 
+  const loadedImages = takeLoadedImages();
   root.innerHTML = `
     ${renderPreloader()}
     <div class="min-h-screen flex flex-col justify-between bg-[#fcf9f6] text-[#1b1c1a]">
@@ -285,11 +318,13 @@ function renderApp() {
       </main>
       ${renderFooter()}
       ${renderWishlistModal()}
+      ${renderCartDrawer()}
       ${renderOrderSuccessModal()}
       ${renderBkashModal()}
       ${renderToast()}
     </div>
   `;
+  reuseLoadedImages(loadedImages);
 
   attachEventHandlers();
   bindAdminHandlers(renderApp);
@@ -307,7 +342,7 @@ function renderApp() {
     }
   }
   bindBkashModal({ rerender: renderApp, onPaid: showOrderConfirmed });
-  document.body.classList.toggle('overflow-hidden', state.mobileMenuOpen || state.pageLoading || isBkashOpen());
+  document.body.classList.toggle('overflow-hidden', state.mobileMenuOpen || state.pageLoading || isBkashOpen() || cartDrawerOpen);
   syncPreloaderProgress();
 }
 
@@ -317,6 +352,8 @@ function attachEventHandlers() {
     el.addEventListener('click', (e) => {
       e.preventDefault();
       const target = el.getAttribute('data-nav');
+      setCartDrawer(false); // leaving for another page (or the wishlist) closes the tray
+      setSignedOut(null); // the signed-out screen is a one-time goodbye
       if (target === 'wishlist') {
         setWishlistModal(true);
         closeMobileMenu();
@@ -376,6 +413,21 @@ function attachEventHandlers() {
   if (mobileMenuScrim) {
     mobileMenuScrim.addEventListener('click', closeMobileMenu);
   }
+
+  // Tray drawer: the header bag opens it; close button or scrim dismisses it
+  document.querySelectorAll('[data-open-cart]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setCartDrawer(true);
+      closeMobileMenu();
+      renderApp();
+    });
+  });
+  ['close-cart-drawer-btn', 'cart-drawer-scrim'].forEach(id => {
+    document.getElementById(id)?.addEventListener('click', () => {
+      setCartDrawer(false);
+      renderApp();
+    });
+  });
 
   // Wishlist modal close
   const closeWishlist = document.getElementById('close-wishlist-btn');
@@ -690,6 +742,7 @@ function attachEventHandlers() {
       const { orderId, email } = orderSuccessModal;
       setOrderSuccessModal(null);
       if (state.user) {
+        setAccountTab('orders'); // land on the new order's tracking card
         loadMyOrders().then(renderApp);
         navigateTo('account');
       } else {
@@ -947,14 +1000,58 @@ function attachEventHandlers() {
     });
   });
 
-  // Sign out button
+  // Sign out: the button stays busy until the server ends the session, then the goodbye screen shows
   const logoutBtn = document.getElementById('logout-btn');
   if (logoutBtn) {
     logoutBtn.addEventListener('click', async () => {
-      await signOut();
-      showToast('Signed out of Atelier Vault');
+      if (signingOut) return;
+      const { name, email } = state.user;
+      setSigningOut(true);
+      renderApp();
+      try {
+        await signOut();
+        setSignedOut({ name, email });
+        setAccountTab('orders');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      } catch (err) {
+        showToast(`Couldn't sign out: ${err.message}`);
+      } finally {
+        setSigningOut(false);
+        renderApp();
+      }
     });
   }
+  const signedOutSignin = document.getElementById('signed-out-signin');
+  if (signedOutSignin) {
+    signedOutSignin.addEventListener('click', () => {
+      setPrefillEmail(signedOut?.email || '');
+      setSignedOut(null);
+      setAccountMode('signin');
+      renderApp();
+    });
+  }
+
+  // Account tabs: orders / profile
+  document.querySelectorAll('[data-account-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      setAccountTab(btn.getAttribute('data-account-tab'));
+      renderApp();
+    });
+  });
+
+  // Refresh order status on the tracking cards
+  document.querySelectorAll('[data-refresh-orders]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await whileBusy(btn, 'Refreshing…', loadMyOrders());
+      renderApp();
+    });
+  });
+  document.querySelectorAll('[data-refresh-track]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await whileBusy(btn, 'Refreshing…', setTrackLookup(trackLookup.number, trackLookup.email));
+      renderApp();
+    });
+  });
 
   // Build a Box size toggles
   document.querySelectorAll('[data-box-size]').forEach(btn => {
@@ -1071,6 +1168,10 @@ window.addEventListener('click', (e) => {
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     closeMobileMenu();
+    if (cartDrawerOpen) {
+      setCartDrawer(false);
+      renderApp();
+    }
   }
 });
 

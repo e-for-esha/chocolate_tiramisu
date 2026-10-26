@@ -1,10 +1,11 @@
 import json
+import math
 import re
 
 from fastapi import APIRouter, Depends
 
 from . import notify
-from .catalog import CATEGORIES, DIETARY, PORTIONS, serialize_product
+from .catalog import CATEGORIES, DIETARY, MAX_PAGE_SIZE, PORTIONS, _int_arg, serialize_product
 from .context import ctx
 from .db import execute, get_db, query_all, query_one
 from .delivery import parse_date, serialize_zone, today_dhaka
@@ -16,9 +17,12 @@ from .validation import Fields, json_body
 
 router = APIRouter(prefix='/api/admin', tags=['admin'])
 
-# Staff move orders forward one step at a time
-NEXT_STATUS = {'confirmed': 'in_production', 'in_production': 'dispatched', 'dispatched': 'delivered'}
+# Statuses staff can set directly, in either direction (e.g. straight from confirmed to delivered).
+# 'placed' is still awaiting payment and the exits (cancelled, payment_failed) are final;
+# cancelling goes through its own endpoint so the slot is released and payments refunded.
+SETTABLE_STATUSES = ('confirmed', 'in_production', 'dispatched', 'delivered')
 STATUS_MESSAGES = {
+    'confirmed': 'is confirmed',
     'in_production': 'is being hand-crafted in our kitchen',
     'dispatched': 'is out for chilled delivery',
     'delivered': 'has been delivered. Enjoy within 72 hours',
@@ -65,15 +69,21 @@ def list_orders():
 def advance_order(number: str):
     order = _order(number)
     target = json_body().get('status')
-    if NEXT_STATUS.get(order['status']) != target:
+    if target not in SETTABLE_STATUSES:
+        raise ApiError(f"Choose one of: {', '.join(SETTABLE_STATUSES)}.", 422, 'validation_failed',
+                       {'status': 'Unknown status.'})
+    if order['status'] not in SETTABLE_STATUSES or order['status'] == target:
         raise ApiError(f"An order that is {order['status']} cannot move to {target}.", 409, 'invalid_transition')
     db = get_db()
     db.execute('UPDATE orders SET status = ? WHERE id = ?', (target, order['id']))
-    db.execute('INSERT INTO order_events (order_id, status, actor) VALUES (?, ?, ?)',
-               (order['id'], target, current_user()['email']))
+    db.execute('INSERT INTO order_events (order_id, status, actor, note) VALUES (?, ?, ?, ?)',
+               (order['id'], target, current_user()['email'], f"from {order['status']}"))
     db.commit()
     audit('order.status', f"{order['number']} -> {target}")
     message = f"Your reservation {order['number']} {STATUS_MESSAGES[target]}."
+    # Moving back to confirmed (correcting a mistake) has nothing new to tell the customer
+    if target == 'confirmed':
+        return _order_response(order['id'])
     notify.email(order['email'], f"Reservation {order['number']} update", message)
     if target in ('dispatched', 'delivered'):
         notify.sms(order['phone'], message)
@@ -148,8 +158,25 @@ def _product_values(data, partial):
 
 @router.get('/products', dependencies=[Depends(admin_required)])
 def admin_products():
-    rows = query_all('SELECT * FROM products ORDER BY sort_order, name')
-    return {'products': [serialize_product(r) for r in rows]}
+    page_size = _int_arg('pageSize', 20, 1, MAX_PAGE_SIZE)
+    q = ctx().request.query_params.get('q', '').strip().lower()
+    where, params = '', []
+    if q:
+        # Match name, id, edition or description, case-insensitively
+        where = ' WHERE LOWER(name) LIKE ? OR id LIKE ? OR LOWER(edition) LIKE ? OR LOWER(description) LIKE ?'
+        params = [f'%{q}%'] * 4
+    total = query_one('SELECT COUNT(*) AS n FROM products' + where, params)['n']
+    page_count = max(1, math.ceil(total / page_size))
+    page = _int_arg('page', 1, 1, page_count)
+    rows = query_all('SELECT * FROM products' + where + ' ORDER BY sort_order, name LIMIT ? OFFSET ?',
+                     [*params, page_size, (page - 1) * page_size])
+    return {
+        'products': [serialize_product(r) for r in rows],
+        'page': page,
+        'pageSize': page_size,
+        'pageCount': page_count,
+        'total': total,
+    }
 
 
 @router.post('/products', status_code=201, dependencies=[Depends(admin_required)])
@@ -343,7 +370,13 @@ def update_settings():
 
 @router.get('/users', dependencies=[Depends(admin_required)])
 def list_users():
-    rows = query_all('SELECT id, name, email, role, created_at FROM users ORDER BY id')
+    q = ctx().request.query_params.get('q', '').strip().lower()
+    sql, params = 'SELECT id, name, email, role, created_at FROM users', []
+    if q:
+        # Match name or email, case-insensitively
+        sql += ' WHERE LOWER(name) LIKE ? OR LOWER(email) LIKE ?'
+        params = [f'%{q}%'] * 2
+    rows = query_all(sql + ' ORDER BY id', params)
     return {'users': [dict(r) for r in rows]}
 
 

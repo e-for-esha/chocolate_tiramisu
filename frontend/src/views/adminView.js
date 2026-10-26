@@ -18,13 +18,17 @@ const ADMIN_TABS = [
   { id: 'users', label: 'Users' }
 ];
 
-// Next status staff can move an order to
-const NEXT_STATUS = { confirmed: 'in_production', in_production: 'dispatched', dispatched: 'delivered' };
+// Statuses staff can set directly, in any order (mirrors SETTABLE_STATUSES in the API)
+const SETTABLE_STATUSES = ['confirmed', 'in_production', 'dispatched', 'delivered'];
+const PRODUCT_PAGE_SIZE = 20;
 
 export const adminState = {
   tab: 'orders',
   status: 'active',
   date: '',
+  productPage: 1,
+  productSearch: '',
+  userSearch: '',
   loading: false,
   error: '',
   data: {}, // per tab, as returned by the API
@@ -54,7 +58,10 @@ export async function loadAdminTab(rerender) {
     if (tab === 'orders') {
       adminState.data.orders = (await api.get('/admin/orders' + query({ status: adminState.status, date: adminState.date }))).orders;
     } else if (tab === 'products') {
-      adminState.data.products = (await api.get('/admin/products')).products;
+      const res = await api.get('/admin/products' + query({ q: adminState.productSearch, page: adminState.productPage, pageSize: PRODUCT_PAGE_SIZE }));
+      adminState.data.products = res.products;
+      adminState.data.productPaging = { page: res.page, pageCount: res.pageCount, total: res.total };
+      adminState.productPage = res.page; // the API clamps an out-of-range page
     } else if (tab === 'vouchers') {
       adminState.data.vouchers = (await api.get('/admin/vouchers')).vouchers;
     } else if (tab === 'delivery') {
@@ -64,7 +71,7 @@ export async function loadAdminTab(rerender) {
       adminState.data.outbox = outbox.messages;
       adminState.data.enquiries = enquiries.enquiries;
     } else if (tab === 'users') {
-      const [users, audit] = await Promise.all([api.get('/admin/users'), api.get('/admin/audit')]);
+      const [users, audit] = await Promise.all([api.get('/admin/users' + query({ q: adminState.userSearch })), api.get('/admin/audit')]);
       adminState.data.users = users.users;
       adminState.data.audit = audit.entries;
     }
@@ -121,7 +128,8 @@ function renderOrdersTab() {
     ${orders.length === 0 ? `<p class="${panel} p-6 text-center font-body-sm text-[13px] text-[#80756f]">No orders match these filters.</p>` : `
       <div class="flex flex-col gap-3">
         ${orders.map(order => {
-          const next = NEXT_STATUS[order.status];
+          const settable = SETTABLE_STATUSES.includes(order.status);
+          const cancellable = ['placed', 'confirmed'].includes(order.status);
           const codDue = order.method === 'COD' && order.paymentStatus === 'due_on_delivery' && order.status === 'delivered';
           return `
             <details class="${panel}">
@@ -138,10 +146,18 @@ function renderOrdersTab() {
                 <span class="rounded-full bg-[#f0edea] px-2.5 py-1 text-center font-body-sm text-[11px] font-medium">${statusLabel(order.status)}</span>
               </summary>
               <div class="flex flex-col gap-4 border-t border-[#eae8e5] p-4">
-                <div class="flex flex-wrap gap-2">
-                  ${next ? `<button data-admin-advance="${order.number}" data-next="${next}" class="${smallBtn} bg-[#000000] text-white hover:bg-[#785748]">Mark ${statusLabel(next)}</button>` : ''}
+                <div class="flex flex-wrap items-end gap-2">
+                  ${settable || cancellable ? `
+                    <label class="flex flex-col gap-1 font-body-sm text-[12px] text-[#4e4540]">Set status
+                      <select data-admin-status-select="${order.number}" class="${field}" aria-label="New status for ${order.number}">
+                        ${[...(settable ? SETTABLE_STATUSES : [order.status]), ...(cancellable ? ['cancelled'] : [])].map(id => `
+                          <option value="${id}" ${id === order.status ? 'selected' : ''}>${statusLabel(id)}${id === order.status ? ' (current)' : ''}</option>
+                        `).join('')}
+                      </select>
+                    </label>
+                    <button data-admin-set-status="${order.number}" class="${smallBtn} bg-[#000000] text-white hover:bg-[#785748]" disabled>Update</button>
+                  ` : ''}
                   ${codDue ? `<button data-admin-cod-paid="${order.number}" class="${smallBtn} bg-[#785748] text-white">Mark cash collected</button>` : ''}
-                  ${['placed', 'confirmed'].includes(order.status) ? `<button data-admin-cancel="${order.number}" class="${smallBtn} border border-[#ba1a1a] text-[#ba1a1a] hover:bg-[#ffdad6]">Cancel order</button>` : ''}
                 </div>
                 <div class="font-body-sm text-[12px] text-[#4e4540]">${escapeHtml(order.email)} • ${escapeHtml(order.phone)}${order.instructions ? ` • “${escapeHtml(order.instructions)}”` : ''}</div>
                 ${renderOrderDetails(order)}
@@ -161,6 +177,7 @@ function renderOrdersTab() {
 
 function renderProductsTab() {
   const products = adminState.data.products || [];
+  const { page = 1, pageCount = 1, total = products.length } = adminState.data.productPaging || {};
   return `
     <details class="${panel} p-4">
       <summary class="cursor-pointer font-label-interactive text-[13px] font-semibold">Add a product</summary>
@@ -181,7 +198,14 @@ function renderProductsTab() {
         <button type="submit" class="${smallBtn} justify-self-start bg-[#000000] text-white">Create product</button>
       </form>
     </details>
-    ${table(['Product', 'Price ৳', 'Price $', 'Featured', 'Active', ''], products.map(p => `
+    <form id="admin-product-search" class="flex flex-wrap items-end gap-2" role="search">
+      <label class="flex flex-col gap-1 font-body-sm text-[12px] text-[#4e4540]">Search products
+        <input name="q" type="search" value="${escapeHtml(adminState.productSearch)}" class="${field} w-64" placeholder="Name, edition or description"/>
+      </label>
+      <button type="submit" class="${smallBtn} bg-[#000000] text-white">Search</button>
+      ${adminState.productSearch ? `<button type="button" id="admin-clear-product-search" class="${smallBtn} border border-[#d1c4bd] bg-white">Clear</button>` : ''}
+    </form>
+    ${products.length === 0 ? `<p class="${panel} p-6 text-center font-body-sm text-[13px] text-[#80756f]">${adminState.productSearch ? `No products match “${escapeHtml(adminState.productSearch)}”.` : 'No products yet.'}</p>` : table(['Product', 'Price ৳', 'Price $', 'Featured', 'Active', ''], products.map(p => `
       <tr data-product-row="${escapeHtml(p.id)}">
         <td class="${td}">${escapeHtml(p.name)}<br/><span class="text-[11px] text-[#80756f]">${escapeHtml(p.category)} • ${escapeHtml(p.portion)}</span></td>
         <td class="${td}"><input data-field="priceBdt" type="number" min="1" value="${p.priceBdt}" class="${field} w-24" aria-label="Price in taka"/></td>
@@ -191,6 +215,18 @@ function renderProductsTab() {
         <td class="${td}"><button data-save-product="${escapeHtml(p.id)}" class="${smallBtn} border border-[#d1c4bd]">Save</button></td>
       </tr>
     `), 720)}
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <span class="font-body-sm text-[12px] text-[#80756f]">${total} product${total === 1 ? '' : 's'} • Page ${page} of ${pageCount}</span>
+      ${pageCount > 1 ? `
+        <nav class="flex flex-wrap items-center gap-1" aria-label="Product pages">
+          <button data-admin-product-page="${page - 1}" ${page === 1 ? 'disabled' : ''} class="${smallBtn} border border-[#d1c4bd] bg-white disabled:cursor-not-allowed disabled:opacity-40" aria-label="Previous page">Prev</button>
+          ${Array.from({ length: pageCount }, (_, i) => i + 1).map(n => `
+            <button data-admin-product-page="${n}" ${n === page ? 'aria-current="page"' : ''} class="${smallBtn} border ${n === page ? 'border-[#000000] bg-[#000000] text-white' : 'border-[#d1c4bd] bg-white'}" aria-label="Page ${n}">${n}</button>
+          `).join('')}
+          <button data-admin-product-page="${page + 1}" ${page === pageCount ? 'disabled' : ''} class="${smallBtn} border border-[#d1c4bd] bg-white disabled:cursor-not-allowed disabled:opacity-40" aria-label="Next page">Next</button>
+        </nav>
+      ` : ''}
+    </div>
   `;
 }
 
@@ -310,7 +346,15 @@ function renderUsersTab() {
   const users = adminState.data.users || [];
   const audit = adminState.data.audit || [];
   return `
-    ${table(['Name', 'Email', 'Role'], users.map(u => `
+    <form id="admin-user-search" class="flex flex-wrap items-end gap-2" role="search">
+      <label class="flex flex-col gap-1 font-body-sm text-[12px] text-[#4e4540]">Search users
+        <input name="q" type="search" value="${escapeHtml(adminState.userSearch)}" class="${field} w-64" placeholder="Name or email"/>
+      </label>
+      <button type="submit" class="${smallBtn} bg-[#000000] text-white">Search</button>
+      ${adminState.userSearch ? `<button type="button" id="admin-clear-user-search" class="${smallBtn} border border-[#d1c4bd] bg-white">Clear</button>` : ''}
+      <span class="ml-auto font-body-sm text-[12px] text-[#80756f]">${users.length} user${users.length === 1 ? '' : 's'}</span>
+    </form>
+    ${users.length === 0 ? `<p class="${panel} p-6 text-center font-body-sm text-[13px] text-[#80756f]">No users match “${escapeHtml(adminState.userSearch)}”.</p>` : table(['Name', 'Email', 'Role'], users.map(u => `
       <tr>
         <td class="${td}">${escapeHtml(u.name)}</td>
         <td class="${td}">${escapeHtml(u.email)}</td>
@@ -456,19 +500,42 @@ export function bindAdminHandlers(rerender) {
   });
 
   // Orders
-  on('[data-admin-advance]', 'click', (e) => {
+  // Status dropdown: Update lights up once a different status is picked
+  on('[data-admin-status-select]', 'change', (e) => {
+    const select = e.currentTarget;
+    const button = document.querySelector(`[data-admin-set-status="${CSS.escape(select.dataset.adminStatusSelect)}"]`);
+    if (button) button.disabled = select.value === select.querySelector('option[selected]')?.value;
+  });
+  on('[data-admin-set-status]', 'click', (e) => {
     const btn = e.currentTarget;
-    act(btn, 'Updating…', api.post(`/admin/orders/${btn.dataset.adminAdvance}/status`, { status: btn.dataset.next }), 'Order status updated', rerender);
+    const number = btn.dataset.adminSetStatus;
+    const status = document.querySelector(`[data-admin-status-select="${CSS.escape(number)}"]`).value;
+    // Cancelling releases the slot and refunds, so it keeps its own endpoint
+    const request = status === 'cancelled'
+      ? api.post(`/admin/orders/${number}/cancel`)
+      : api.post(`/admin/orders/${number}/status`, { status });
+    act(btn, 'Updating…', request, status === 'cancelled' ? `Order ${number} cancelled` : `Order ${number} set to ${statusLabel(status)}`, rerender);
   });
   on('[data-admin-cod-paid]', 'click', (e) => {
     act(e.currentTarget, 'Saving…', api.post(`/admin/orders/${e.currentTarget.dataset.adminCodPaid}/cod-paid`), 'Cash payment recorded', rerender);
   });
-  on('[data-admin-cancel]', 'click', (e) => {
-    const number = e.currentTarget.dataset.adminCancel;
-    act(e.currentTarget, 'Cancelling…', api.post(`/admin/orders/${number}/cancel`), `Order ${number} cancelled`, rerender);
-  });
 
   // Products
+  on('#admin-product-search', 'submit', (e) => {
+    e.preventDefault();
+    adminState.productSearch = String(new FormData(e.currentTarget).get('q')).trim();
+    adminState.productPage = 1;
+    loadAdminTab(rerender);
+  });
+  on('#admin-clear-product-search', 'click', () => {
+    adminState.productSearch = '';
+    adminState.productPage = 1;
+    loadAdminTab(rerender);
+  });
+  on('[data-admin-product-page]', 'click', (e) => {
+    adminState.productPage = Number(e.currentTarget.dataset.adminProductPage);
+    loadAdminTab(rerender);
+  });
   on('[data-save-product]', 'click', (e) => {
     const id = e.currentTarget.dataset.saveProduct;
     const row = document.querySelector(`[data-product-row="${CSS.escape(id)}"]`);
@@ -555,6 +622,15 @@ export function bindAdminHandlers(rerender) {
   });
 
   // Users
+  on('#admin-user-search', 'submit', (e) => {
+    e.preventDefault();
+    adminState.userSearch = String(new FormData(e.currentTarget).get('q')).trim();
+    loadAdminTab(rerender);
+  });
+  on('#admin-clear-user-search', 'click', () => {
+    adminState.userSearch = '';
+    loadAdminTab(rerender);
+  });
   on('[data-user-role]', 'change', (e) => {
     act(e.currentTarget, '', api.patch(`/admin/users/${e.currentTarget.dataset.userRole}`, { role: e.currentTarget.value }), 'Role updated', rerender);
   });

@@ -1,7 +1,7 @@
 import { state } from '../state.js';
 import { renderCustomSelect } from '../components/customSelect.js';
 import { escapeHtml } from '../utils.js';
-import { renderOrderTimeline, renderOrderRow, isActiveOrder } from '../components/orderViews.js';
+import { renderTrackingCard, renderOrderRow, isActiveOrder } from '../components/orderViews.js';
 import { BD_PHONE_PATTERN } from '../data/delivery.js';
 import { delivery } from '../store/delivery.js';
 import { skeleton, spinner } from '../components/loaders.js';
@@ -22,6 +22,24 @@ export let accountMode = 'signin'; // 'signin' | 'signup' | 'forgot' | 'reset'
 export function setAccountMode(mode) {
   accountMode = mode;
   if (mode !== 'forgot') resetLinkSentTo = '';
+}
+
+// Member vault tab: 'orders' (tracking + history) or 'profile'
+export let accountTab = 'orders';
+export function setAccountTab(tab) {
+  accountTab = tab;
+}
+
+// True while the sign-out request is in flight
+export let signingOut = false;
+export function setSigningOut(pending) {
+  signingOut = pending;
+}
+
+// Who just signed out ({ name, email }); shows the signed-out screen until they move on
+export let signedOut = null;
+export function setSignedOut(who) {
+  signedOut = who;
 }
 
 // True while a sign-in, sign-up or password request is in flight
@@ -140,7 +158,8 @@ export function renderAccountView() {
   const user = state.user || {};
   const address = user.address || {};
   const orders = isMember ? state.myOrders : [];
-  const activeOrder = orders.find(isActiveOrder);
+  const activeOrders = orders.filter(isActiveOrder);
+  const pastOrders = orders.filter(o => !isActiveOrder(o));
 
   return `
     <div class="flex flex-col w-full bg-[#fcf9f6] text-[#1b1c1a]">
@@ -210,7 +229,7 @@ export function renderAccountView() {
             ${state.sessionLoading ? renderSessionSkeleton() : isMember ? `
               <!-- Member Vault Active Screen -->
               <div class="bg-[#f6f3f0] p-6 md:p-8 rounded-xl shadow-sm border border-[#eae8e5] flex flex-col gap-6">
-                <div class="flex items-center justify-between pb-4 border-b border-[#d1c4bd]/40">
+                <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#d1c4bd]/40">
                   <div class="flex items-center gap-3">
                     <div class="w-12 h-12 rounded-full bg-[#785748] text-white flex items-center justify-center font-display-hero text-lg">
                       ${escapeHtml(state.user.name.charAt(0))}
@@ -222,56 +241,79 @@ export function renderAccountView() {
                   </div>
                   <div class="flex items-center gap-2">
                     ${['staff', 'admin'].includes(user.role) ? `<button data-nav="admin" class="px-3 py-1.5 bg-[#000000] text-white hover:bg-[#785748] rounded text-xs font-label-interactive">Admin console</button>` : ''}
-                    <button id="logout-btn" class="px-3 py-1.5 border border-[#d1c4bd] hover:bg-[#eae8e5] rounded text-xs font-label-interactive">Sign Out</button>
+                    <button id="logout-btn" class="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#d1c4bd] hover:bg-[#eae8e5] rounded text-xs font-label-interactive disabled:cursor-wait disabled:opacity-60" ${signingOut ? 'disabled aria-busy="true"' : ''}>
+                      ${signingOut ? `${spinner(12)}<span>Signing out…</span>` : `<span class="material-symbols-outlined text-[16px]">logout</span><span>Sign Out</span>`}
+                    </button>
                   </div>
                 </div>
 
-                <!-- Active order -->
-                ${activeOrder ? `
-                  <div class="bg-white p-5 rounded-xl border border-[#d1c4bd] flex flex-col gap-3">
-                    <div class="flex items-center justify-between">
-                      <span class="font-label-uppercase text-[11px] text-[#785748] font-bold">Active Reservation</span>
-                      <span class="font-body-sm text-[12px] text-[#80756f]">Delivery ${escapeHtml(activeOrder.date)}</span>
-                    </div>
-                    <h3 class="font-display-hero text-[18px]">Order <span class="font-mono">${activeOrder.number}</span></h3>
-                    ${renderOrderTimeline(activeOrder)}
-                  </div>
+                <div class="flex items-center bg-[#eae8e5] p-1 rounded-lg" role="tablist">
+                  ${[['orders', `Orders${activeOrders.length ? ` (${activeOrders.length} active)` : ''}`], ['profile', 'Profile &amp; address']].map(([id, label]) => `
+                    <button data-account-tab="${id}" role="tab" aria-selected="${accountTab === id}" class="flex-1 py-2 px-4 rounded-md font-label-interactive text-[13px] transition-all ${accountTab === id ? 'bg-[#ffffff] text-[#1b1c1a] shadow-xs font-semibold' : 'text-[#4e4540] hover:text-[#1b1c1a]'}">${label}</button>
+                  `).join('')}
+                </div>
+
+                ${accountTab === 'orders' ? `
+                  <!-- Live tracking for every order still on its way -->
+                  <section class="flex flex-col gap-3">
+                    <span class="font-label-uppercase text-[11px] tracking-widest text-[#1b1c1a] font-bold uppercase">Track your reservations</span>
+                    ${activeOrders.length ? activeOrders.map(order => renderTrackingCard(order, { canCancel: true, refresh: 'orders' })).join('') : `
+                      <div class="bg-white p-5 rounded-xl border border-[#eae8e5] flex flex-wrap items-center justify-between gap-3">
+                        <span class="font-body-sm text-[13px] text-[#4e4540]">No reservations on their way right now.</span>
+                        <button data-nav="menu" class="px-4 py-2 bg-[#000000] text-white rounded font-label-interactive text-[12px] uppercase tracking-wider hover:bg-[#785748]">Browse menu</button>
+                      </div>
+                    `}
+                  </section>
+
+                  <!-- Order history -->
+                  <section class="flex flex-col gap-3">
+                    <span class="font-label-uppercase text-[11px] tracking-widest text-[#1b1c1a] font-bold uppercase">Past orders</span>
+                    ${pastOrders.length ? pastOrders.map(order => renderOrderRow(order)).join('') : `
+                      <p class="font-body-sm text-[13px] text-[#80756f]">Delivered and cancelled orders for ${escapeHtml(state.user.email)} will appear here.</p>
+                    `}
+                  </section>
                 ` : `
-                  <div class="bg-white p-5 rounded-xl border border-[#eae8e5] flex items-center justify-between gap-3">
-                    <span class="font-body-sm text-[13px] text-[#4e4540]">No active reservations right now.</span>
-                    <button data-nav="menu" class="px-4 py-2 bg-[#000000] text-white rounded font-label-interactive text-[12px] uppercase tracking-wider hover:bg-[#785748]">Browse menu</button>
+                  <!-- Profile & saved address -->
+                  <form id="profile-form" class="bg-white p-5 rounded-xl border border-[#eae8e5] flex flex-col gap-4" novalidate>
+                    <span class="font-label-uppercase text-[11px] tracking-widest text-[#1b1c1a] font-bold uppercase">Profile &amp; Delivery Address</span>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      ${profileInput('profile-name', 'Full name', user.name, 'required minlength="2" autocomplete="name"')}
+                      ${profileInput('profile-phone', 'Phone', user.phone, `type="tel" inputmode="tel" autocomplete="tel" pattern="${BD_PHONE_PATTERN}" data-pattern-message="Enter a Bangladeshi mobile number, e.g. 01712345678."`)}
+                      ${profileSelect('profile-city', 'Preferred atelier city', CITY_OPTIONS.map(c => ({ value: c.value, label: c.label })), user.city)}
+                      ${profileInput('address-recipient', 'Recipient name', address.recipientName, 'autocomplete="name"')}
+                      ${profileSelect('address-zone', 'Delivery zone', [{ value: '', label: 'Choose a zone' }, ...delivery.zones.map(z => ({ value: z.id, label: z.name }))], address.zoneId)}
+                      ${profileSelect('address-window', 'Preferred time window', [{ value: '', label: 'No preference' }, ...delivery.windows.map(w => ({ value: w.id, label: w.label }))], address.windowId)}
+                    </div>
+                    ${profileInput('address-street', 'Street address', address.street, 'autocomplete="street-address"')}
+                    ${profileInput('address-instructions', 'Delivery instructions (optional)', address.instructions, 'maxlength="300"')}
+                    <button type="submit" class="self-start px-5 py-2.5 bg-[#000000] text-white rounded font-label-interactive text-[12px] uppercase tracking-wider hover:bg-[#785748]">Save details</button>
+                  </form>
+
+                  <div class="bg-white p-4 rounded-lg border border-[#eae8e5]">
+                    <span class="font-label-uppercase text-[10px] text-[#80756f] block mb-1">Patron Concierge</span>
+                    <p class="font-body-sm text-[13px] text-[#1b1c1a] font-medium">Direct Line to Head Pâtissier</p>
+                    <p class="font-body-sm text-[12px] text-[#785748]">projectbyesha@gmail.com</p>
                   </div>
                 `}
-
-                <!-- Order history -->
-                <div class="flex flex-col gap-3">
-                  <span class="font-label-uppercase text-[11px] tracking-widest text-[#1b1c1a] font-bold uppercase">Order History</span>
-                  ${orders.length ? orders.map(order => renderOrderRow(order, { canCancel: true })).join('') : `
-                    <p class="font-body-sm text-[13px] text-[#80756f]">Orders you place with ${escapeHtml(state.user.email)} will appear here.</p>
-                  `}
+              </div>
+            ` : signedOut ? `
+              <!-- Just signed out -->
+              <div class="bg-[#f6f3f0] p-6 md:p-10 rounded-xl shadow-sm border border-[#eae8e5] flex flex-col items-center gap-5 text-center" role="status">
+                <div class="w-14 h-14 rounded-full bg-[#f3ded4] text-[#785748] flex items-center justify-center">
+                  <span class="material-symbols-outlined text-[28px]">logout</span>
                 </div>
-
-                <!-- Profile & saved address -->
-                <form id="profile-form" class="bg-white p-5 rounded-xl border border-[#eae8e5] flex flex-col gap-4" novalidate>
-                  <span class="font-label-uppercase text-[11px] tracking-widest text-[#1b1c1a] font-bold uppercase">Profile &amp; Delivery Address</span>
-                  <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    ${profileInput('profile-name', 'Full name', user.name, 'required minlength="2" autocomplete="name"')}
-                    ${profileInput('profile-phone', 'Phone', user.phone, `type="tel" inputmode="tel" autocomplete="tel" pattern="${BD_PHONE_PATTERN}" data-pattern-message="Enter a Bangladeshi mobile number, e.g. 01712345678."`)}
-                    ${profileSelect('profile-city', 'Preferred atelier city', CITY_OPTIONS.map(c => ({ value: c.value, label: c.label })), user.city)}
-                    ${profileInput('address-recipient', 'Recipient name', address.recipientName, 'autocomplete="name"')}
-                    ${profileSelect('address-zone', 'Delivery zone', [{ value: '', label: 'Choose a zone' }, ...delivery.zones.map(z => ({ value: z.id, label: z.name }))], address.zoneId)}
-                    ${profileSelect('address-window', 'Preferred time window', [{ value: '', label: 'No preference' }, ...delivery.windows.map(w => ({ value: w.id, label: w.label }))], address.windowId)}
+                <div class="flex flex-col gap-1.5">
+                  <h2 class="font-display-hero text-[26px] text-[#1b1c1a]">You're signed out</h2>
+                  <p class="font-body-md text-[14px] text-[#4e4540] max-w-md">See you soon, ${escapeHtml((signedOut.name || '').split(' ')[0] || 'patron')}. Your reservations stay safe in your vault. Sign in any time to track them.</p>
+                </div>
+                <div class="flex w-full max-w-sm flex-col gap-2">
+                  <button id="signed-out-signin" class="w-full py-3.5 bg-[#000000] hover:bg-[#785748] text-white font-label-interactive text-[13px] tracking-wider uppercase rounded-lg transition-colors" type="button">Sign in again</button>
+                  <div class="grid grid-cols-2 gap-2">
+                    <button data-nav="menu" class="py-3 bg-white border border-[#d1c4bd] hover:bg-[#eae8e5] text-[#1b1c1a] font-label-interactive text-[12px] tracking-wider uppercase rounded-lg" type="button">Continue shopping</button>
+                    <button data-nav="track" class="py-3 bg-white border border-[#d1c4bd] hover:bg-[#eae8e5] text-[#1b1c1a] font-label-interactive text-[12px] tracking-wider uppercase rounded-lg" type="button">Track an order</button>
                   </div>
-                  ${profileInput('address-street', 'Street address', address.street, 'autocomplete="street-address"')}
-                  ${profileInput('address-instructions', 'Delivery instructions (optional)', address.instructions, 'maxlength="300"')}
-                  <button type="submit" class="self-start px-5 py-2.5 bg-[#000000] text-white rounded font-label-interactive text-[12px] uppercase tracking-wider hover:bg-[#785748]">Save details</button>
-                </form>
-
-                <div class="bg-white p-4 rounded-lg border border-[#eae8e5]">
-                  <span class="font-label-uppercase text-[10px] text-[#80756f] block mb-1">Patron Concierge</span>
-                  <p class="font-body-sm text-[13px] text-[#1b1c1a] font-medium">Direct Line to Head Pâtissier</p>
-                  <p class="font-body-sm text-[12px] text-[#785748]">projectbyesha@gmail.com</p>
                 </div>
+                <p class="font-body-sm text-[12px] text-[#80756f]">On a shared device? You're fully signed out. Your tray here is now empty.</p>
               </div>
             ` : `
               <!-- Auth Card -->

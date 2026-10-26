@@ -21,11 +21,23 @@ class AdminTests(ApiTestCase):
         self.assertEqual(self.get('/api/admin/orders').status_code, 403)
         self.assertEqual(self.get('/api/admin/products').status_code, 403)
 
-    def test_order_moves_forward_one_step_and_notifies(self):
+    def test_staff_can_set_any_working_status(self):
+        number = self.place_cod_order()
+        self.sign_in_admin()
+        self.assertEqual(self.post(f'/api/admin/orders/{number}/status', {'status': 'confirmed'}).status_code, 409)
+        self.assertEqual(self.post(f'/api/admin/orders/{number}/status', {'status': 'cancelled'}).status_code, 422)
+        order = self.post(f'/api/admin/orders/{number}/status', {'status': 'delivered'}).json()['order']
+        self.assertEqual(order['status'], 'delivered')
+        order = self.post(f'/api/admin/orders/{number}/status', {'status': 'dispatched'}).json()['order']
+        self.assertEqual(order['status'], 'dispatched')
+        other = self.place_cod_order()
+        self.post(f'/api/admin/orders/{other}/cancel')
+        self.assertEqual(self.post(f'/api/admin/orders/{other}/status', {'status': 'delivered'}).status_code, 409)
+
+    def test_order_moves_through_statuses_and_notifies(self):
         number = self.place_cod_order()
         self.sign_in_admin()
         self.assertEqual([o['number'] for o in self.get('/api/admin/orders').json()['orders']], [number])
-        self.assertEqual(self.post(f'/api/admin/orders/{number}/status', {'status': 'delivered'}).status_code, 409)
         for status in ('in_production', 'dispatched', 'delivered'):
             order = self.post(f'/api/admin/orders/{number}/status', {'status': status}).json()['order']
             self.assertEqual(order['status'], status)

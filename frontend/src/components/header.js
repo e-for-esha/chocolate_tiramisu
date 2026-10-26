@@ -93,7 +93,7 @@ ${currencyOptions('min-h-11')}
           </button>
 
           <!-- Cart Drawer / Tray Button -->
-          <button data-nav="cart" aria-label="Open Cart Drawer" class="relative flex h-11 w-11 items-center justify-center rounded-full text-[#4e4540] transition-all duration-200 hover:bg-white/70 hover:text-[#1b1c1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748]">
+          <button data-open-cart aria-label="Open Cart Drawer" aria-haspopup="dialog" class="relative flex h-11 w-11 items-center justify-center rounded-full text-[#4e4540] transition-all duration-200 hover:bg-white/70 hover:text-[#1b1c1a] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#785748]">
             <span class="material-symbols-outlined text-[21px]">shopping_bag</span>
             <span class="absolute -top-1 -right-1 h-4 min-w-[16px] px-1 rounded-full bg-[#241913] text-[#ffffff] font-label-uppercase text-[10px] leading-tight flex items-center justify-center font-bold">
               ${totals.totalItemsCount}

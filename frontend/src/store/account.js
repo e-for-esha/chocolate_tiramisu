@@ -37,13 +37,14 @@ export async function signUp(details) {
   return user;
 }
 
+// Throws if the server didn't end the session, so we never show "signed out" while still signed in.
+// The caller renders; the guest tray loads in the background.
 export async function signOut() {
-  await api.post('/auth/signout').catch(() => {});
+  await api.post('/auth/signout');
   state.user = null;
   state.wishlist = [];
   state.myOrders = [];
-  await loadCart();
-  notify();
+  loadCart();
 }
 
 export function requestPasswordReset(email) {

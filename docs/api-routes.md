@@ -79,12 +79,12 @@
 | Method | Route | Description |
 |---|---|---|
 | GET | `/api/admin/orders` | List orders by status 👤 |
-| POST | `/api/admin/orders/<number>/status` | Advance order status 👤 |
+| POST | `/api/admin/orders/<number>/status` | Set order status (`confirmed`, `in_production`, `dispatched`, `delivered`, any direction) 👤 |
 | POST | `/api/admin/orders/<number>/cod-paid` | Record cash on delivery 👤 |
 | POST | `/api/admin/orders/<number>/cancel` | Cancel order 👤 |
 | GET | `/api/admin/outbox` | Sent notifications 👤 |
 | GET | `/api/admin/enquiries` | Contact enquiries 👤 |
-| GET | `/api/admin/products` | All products 🛡️ |
+| GET | `/api/admin/products` | Products, searchable (`q`) and paginated (`page`, `pageSize` ≤ 48, default 20) 🛡️ |
 | POST | `/api/admin/products` | Create product 🛡️ |
 | PATCH | `/api/admin/products/<product_id>` | Update product 🛡️ |
 | GET | `/api/admin/vouchers` | List vouchers 🛡️ |
@@ -96,6 +96,6 @@
 | PUT | `/api/admin/slots` | Set slot override 🛡️ |
 | DELETE | `/api/admin/slots/<override_id>` | Remove slot override 🛡️ |
 | PATCH | `/api/admin/settings` | Update store settings 🛡️ |
-| GET | `/api/admin/users` | List users 🛡️ |
+| GET | `/api/admin/users` | List users, searchable by name or email (`q`) 🛡️ |
 | PATCH | `/api/admin/users/<user_id>` | Change user role 🛡️ |
 | GET | `/api/admin/audit` | Audit log 🛡️ |

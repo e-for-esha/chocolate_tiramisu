@@ -171,15 +171,71 @@ const EMPTY_TOTALS = {
   amountAwayBdt: 3500, amountAwayUsd: 85, progressPercent: 0
 };
 
+// Tray changes the API hasn't confirmed yet, oldest first. They are sent one at a
+// time, so the server applies them in click order, and every cart the API returns
+// is shown with the still-queued changes layered on top — the tray never waits.
+const pendingOps = []; // { kind: 'add' | 'set' | 'remove', ..., sending, done }
+let pendingSeq = 0;
+let serverCart = null; // the last cart the API returned
+
+const lineSums = lines => lines.reduce((sum, i) => ({
+  count: sum.count + i.quantity,
+  bdt: sum.bdt + (i.priceBdt || 0) * i.quantity,
+  usd: sum.usd + (i.priceUsd || 0) * i.quantity
+}), { count: 0, bdt: 0, usd: 0 });
+
+function layerOp(op) {
+  if (op.kind === 'add') {
+    const { product, qty, key } = op;
+    const existing = !product.boxConfig && state.cart.find(i => i.productId === product.id);
+    if (existing) {
+      existing.quantity += qty;
+    } else {
+      state.cart.push({
+        id: key, productId: product.boxConfig ? null : product.id, name: product.name, edition: product.edition,
+        subtitle: product.weight ? `${product.weight} • Artisanal Reserve` : '', image: product.image,
+        priceBdt: product.priceBdt, priceUsd: product.priceUsd, quantity: qty,
+        boxConfig: product.boxConfig || null, pending: true
+      });
+    }
+  } else {
+    const line = state.cart.find(i => String(i.id) === String(op.itemId));
+    if (line) line.quantity = op.kind === 'remove' ? 0 : op.quantity;
+  }
+}
+
+// Server cart + queued changes. Line prices are known, so the subtotal and total
+// move by the difference; the API's next answer brings exact delivery and discounts.
+function showCart() {
+  const t = serverCart?.totals || EMPTY_TOTALS;
+  state.cart = (serverCart?.items || []).map(i => ({ ...i }));
+  if (!pendingOps.length) {
+    state.cartTotals = serverCart ? t : null;
+    return;
+  }
+  const before = lineSums(state.cart);
+  pendingOps.forEach(layerOp);
+  state.cart = state.cart.filter(i => i.quantity > 0);
+  const after = lineSums(state.cart);
+  state.cartTotals = {
+    ...t,
+    itemsCount: Math.max(0, t.itemsCount + after.count - before.count),
+    subtotalBdt: Math.max(0, t.subtotalBdt + after.bdt - before.bdt),
+    subtotalUsd: Math.max(0, t.subtotalUsd + after.usd - before.usd),
+    totalBdt: Math.max(0, t.totalBdt + after.bdt - before.bdt),
+    totalUsd: Math.max(0, t.totalUsd + after.usd - before.usd)
+  };
+}
+
 export function applyCart(cart) {
-  state.cart = cart.items;
-  state.cartTotals = cart.totals;
+  serverCart = cart;
   state.ribbonColor = cart.ribbonColor;
   // Keep a note being typed; take the server's once it has been saved
   if (!state.giftNoteDirty) state.giftNote = cart.giftNote;
   state.coupon = { code: cart.voucherCode || '', applied: !!cart.voucherCode };
   state.freeShippingThresholdBdt = cart.totals.freeDeliveryThresholdBdt;
   state.freeShippingThresholdUsd = cart.totals.freeDeliveryThresholdUsd;
+  showCart();
 }
 
 // Run a cart request, apply the returned cart, toast success or the API's error
@@ -202,26 +258,139 @@ export function setCartZone(zoneId) {
 }
 
 export function loadCart() {
+  // Mid-queue, a fetched cart may already hold a change that's also layered on top; fetch after
+  if (draining) {
+    reloadAfterDrain = true;
+    return Promise.resolve(true);
+  }
   return cartRequest(api.get('/cart' + query({ zone: state.cartZone })));
 }
 
 const withZone = path => path + query({ zone: state.cartZone });
 
+const CART_RETRIES = 3;
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+// Worth retrying: no response, server errors, timeouts and rate limits — not validation errors
+const isRetryable = err => err.status === 0 || err.status >= 500 || err.status === 408 || err.status === 429;
+
+function sendOp(op) {
+  if (op.kind === 'add') return api.post(withZone('/cart/items'), op.body);
+  if (op.kind === 'set') return api.patch(withZone(`/cart/items/${op.itemId}`), { quantity: op.quantity });
+  return api.delete(withZone(`/cart/items/${op.itemId}`));
+}
+
+let draining = false;
+let reloadAfterDrain = false;
+
+// Send queued changes one by one, each with up to CART_RETRIES retries (0.5s, 1s, 2s apart).
+// A change that still fails is dropped with a toast, which rolls the tray back.
+async function drainCart() {
+  if (draining) return;
+  draining = true;
+  let resync = false;
+  while (pendingOps.length) {
+    const op = pendingOps[0];
+    op.sending = true;
+    let cart = null;
+    let error = null;
+    for (let attempt = 0; attempt <= CART_RETRIES; attempt++) {
+      try {
+        cart = (await sendOp(op)).cart;
+        break;
+      } catch (err) {
+        error = err;
+        if (!isRetryable(err) || attempt === CART_RETRIES) break;
+        await sleep(500 * 2 ** attempt);
+      }
+    }
+    pendingOps.shift();
+    if (cart) {
+      applyCart(cart);
+    } else {
+      showToast(`${op.failure}: ${error.message}`);
+      showCart();
+      resync = true;
+    }
+    // Before the queue empties, check the tray against the server once after a failure
+    // (or for a reload asked for meanwhile, e.g. a new delivery zone)
+    if ((resync || reloadAfterDrain) && !pendingOps.length) {
+      resync = false;
+      reloadAfterDrain = false;
+      try {
+        applyCart((await api.get(withZone('/cart'))).cart);
+      } catch { /* keep the rolled-back view */ }
+    }
+    notify();
+    op.done(!!cart);
+  }
+  draining = false;
+}
+
+function queueCartChange(op) {
+  const done = new Promise(resolve => { op.done = resolve; });
+  pendingOps.push(op);
+  showCart();
+  notify();
+  drainCart();
+  return done;
+}
+
 // product: a catalog product, or { boxConfig, name } for a custom tasting box
 export function addToCart(product, qty = 1) {
-  const body = product.boxConfig ? { box: product.boxConfig, quantity: qty } : { productId: product.id, quantity: qty };
-  return cartRequest(api.post(withZone('/cart/items'), body), `Added "${product.name}" to Atelier Tray`);
+  showToast(`Added "${product.name}" to Atelier Tray`);
+  return queueCartChange({
+    kind: 'add', product, qty, key: `pending-${++pendingSeq}`,
+    body: product.boxConfig ? { box: product.boxConfig, quantity: qty } : { productId: product.id, quantity: qty },
+    failure: `Couldn't add "${product.name}" to your Tray`
+  });
+}
+
+// A line from an add still in flight has no server id yet; one still queued can just change its add
+function changePendingLine(item, quantity) {
+  const add = pendingOps.find(op => op.kind === 'add' && op.key === item.id);
+  if (!add || add.sending) {
+    showToast('Still adding this to your Tray, one moment…');
+    return Promise.resolve(false);
+  }
+  if (quantity > 0) {
+    add.qty = quantity;
+    add.body = { ...add.body, quantity };
+  } else {
+    pendingOps.splice(pendingOps.indexOf(add), 1);
+    add.done(false);
+    showToast('Item removed from Tray');
+  }
+  showCart();
+  notify();
+  return Promise.resolve(true);
 }
 
 export function updateCartQuantity(cartItemId, delta) {
   const item = state.cart.find(i => String(i.id) === String(cartItemId));
   if (!item) return Promise.resolve(false);
   const quantity = Math.max(0, item.quantity + delta);
-  return cartRequest(api.patch(withZone(`/cart/items/${item.id}`), { quantity }), quantity === 0 ? 'Item removed from Tray' : '');
+  if (item.pending) return changePendingLine(item, quantity);
+  if (quantity === 0) return removeCartItem(item.id);
+  // Rapid clicks fold into the queued change for this line rather than one request each
+  const queued = pendingOps.find(op => op.kind === 'set' && !op.sending && String(op.itemId) === String(item.id));
+  if (queued) {
+    queued.quantity = quantity;
+    showCart();
+    notify();
+    return Promise.resolve(true);
+  }
+  return queueCartChange({ kind: 'set', itemId: item.id, quantity, failure: `Couldn't update "${item.name}"` });
 }
 
 export function removeCartItem(cartItemId) {
-  return cartRequest(api.delete(withZone(`/cart/items/${cartItemId}`)), 'Item removed from Tray');
+  const item = state.cart.find(i => String(i.id) === String(cartItemId));
+  if (!item) return Promise.resolve(false);
+  if (item.pending) return changePendingLine(item, 0);
+  // A queued quantity change for this line is moot now
+  const queued = pendingOps.findIndex(op => op.kind === 'set' && !op.sending && String(op.itemId) === String(item.id));
+  if (queued > -1) pendingOps.splice(queued, 1)[0].done(false);
+  showToast('Item removed from Tray');
+  return queueCartChange({ kind: 'remove', itemId: item.id, failure: `Couldn't remove "${item.name}"` });
 }
 
 export function applyCoupon(code) {

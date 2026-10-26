@@ -1,6 +1,6 @@
 import { escapeHtml } from '../utils.js';
 import { trackOrder } from '../store/account.js';
-import { renderOrderTimeline, renderOrderDetails } from '../components/orderViews.js';
+import { renderTrackingCard } from '../components/orderViews.js';
 
 // Last lookup: form values plus the order found (or the reason it wasn't)
 export let trackLookup = { number: '', email: '', order: null, error: '' };
@@ -51,16 +51,7 @@ export function renderTrackView() {
           </div>
         ` : ''}
 
-        ${order ? `
-          <div class="flex flex-col gap-4 rounded-xl border border-[#d1c4bd] bg-white p-6">
-            <div class="flex items-center justify-between">
-              <h2 class="font-display-hero text-[20px]">Order <span class="font-mono">${order.number}</span></h2>
-              <span class="font-body-sm text-[12px] text-[#80756f]">Delivery ${escapeHtml(order.date)}</span>
-            </div>
-            ${renderOrderTimeline(order)}
-            ${renderOrderDetails(order)}
-          </div>
-        ` : ''}
+        ${order ? renderTrackingCard(order, { refresh: 'track' }) : ''}
       </div>
     </div>
   `;
