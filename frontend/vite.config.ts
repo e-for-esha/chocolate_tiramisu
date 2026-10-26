@@ -12,7 +12,7 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       // Same-origin API calls in dev, so the Flask session cookie just works
       proxy: {
-        '/api': process.env.API_URL || 'http://localhost:5000',
+        '/api': process.env.API_URL || 'http://localhost:8000',
       },
     },
   };
