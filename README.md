@@ -25,7 +25,7 @@ Payments, email and SMS are **simulated**: no real money moves and nothing is re
 
 | What | Value |
 | --- | --- |
-| Admin login | `admin@esha.local` / `Admin@1234` |
+| Admin login | `esha@tiramisu.com` / `Admin@1234` |
 | Customer login | `customer@esha.local` / `Customer@1234` |
 | Vouchers | `WELCOME10` (10% off), `ESHA2025` (৳400 / $10 off) |
 | bKash wallet | any `01XXXXXXXXX` succeeds; `01700000000` always fails (insufficient balance) |
